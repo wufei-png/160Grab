@@ -54,7 +54,12 @@ def sync_into_bundle(*, source: Path, bundle_root: Path) -> None:
     if target.exists():
         shutil.rmtree(target)
     target.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(source, target)
+
+    def ignore_installer_links(directory, _names):
+        # Playwright records absolute paths to its installer clients in the cache root.
+        return {".links"} if Path(directory) == source else set()
+
+    shutil.copytree(source, target, ignore=ignore_installer_links)
     print(f"Copied staged Playwright browsers to {target}")
 
 

@@ -8,6 +8,33 @@ from pathlib import Path
 import pytest
 
 
+def test_browser_staging_excludes_installer_links_from_release(tmp_path):
+    source = tmp_path / "cache"
+    (source / ".links").mkdir(parents=True)
+    (source / ".links" / "installer").write_text("/synthetic/private/build/path")
+    (source / "chromium").mkdir()
+    (source / "chromium" / "runtime").write_bytes(b"browser")
+    bundle = tmp_path / "bundle"
+    helper = (
+        Path(__file__).resolve().parents[1] / "packaging" / "playwright_browsers.py"
+    )
+    subprocess.run(
+        [
+            sys.executable,
+            str(helper),
+            "sync-into-bundle",
+            "--source",
+            str(source),
+            "--bundle-root",
+            str(bundle),
+        ],
+        check=True,
+    )
+    target = bundle / "playwright" / "driver" / "package" / ".local-browsers"
+    assert (target / "chromium" / "runtime").read_bytes() == b"browser"
+    assert not (target / ".links").exists()
+
+
 @pytest.mark.parametrize(
     "script,command",
     [
