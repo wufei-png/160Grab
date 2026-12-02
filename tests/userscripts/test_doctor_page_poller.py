@@ -179,8 +179,8 @@ def test_normalize_settings_keeps_python_config_semantics_for_business_fields():
   settingsVersion: 4,
   runtime: { autoStart: true, startAt: "2026-06-28T08:00" },
   target: { unitId: "21", depId: "4385", doctorId: "200002522" },
-  member: { memberId: "147750901" },
-  address: { province: "广东", city: "深圳", area: "南山", detail: "深南花园" },
+  member: { memberId: "SYN_MEMBER_ONLY" },
+  address: { province: "广东", city: "深圳", area: "南山", detail: "合成测试地址" },
   filters: {
     startDate: "2026-06-29",
     weeks: [1, "3", 9],
@@ -212,7 +212,7 @@ def test_normalize_settings_keeps_python_config_semantics_for_business_fields():
         "province": "广东",
         "city": "深圳",
         "area": "南山",
-        "detail": "深南花园",
+        "detail": "合成测试地址",
     }
     assert result["booking"]["autoSubmit"] is True
     assert result["booking"]["maxPreSubmitAttempts"] == 3

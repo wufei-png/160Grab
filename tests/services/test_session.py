@@ -543,8 +543,8 @@ async def test_resolve_member_id_auto_selects_only_member():
     member_html = """
     <table>
       <tbody id="mem_list">
-        <tr id="mem147750901">
-          <td>吴非</td>
+        <tr id="memSYN_MEMBER_ONLY">
+          <td>示例就诊人</td>
           <td>未认证</td>
         </tr>
       </tbody>
@@ -560,7 +560,7 @@ async def test_resolve_member_id_auto_selects_only_member():
 
     member_id = await service.resolve_member_id()
 
-    assert member_id == "147750901"
+    assert member_id == "SYN_MEMBER_ONLY"
     assert prompts == []
 
 
