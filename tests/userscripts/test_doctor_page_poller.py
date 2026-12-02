@@ -259,12 +259,16 @@ def test_unusable_settings_block_runtime_and_diagnostics_without_rewriting(raw):
           const settings = hooks.readSettings();
           const check = hooks.diagnosticSnapshot().checks.find(c => c.id === 'settings');
           return [settings.runtime.startBlocked, settings.booking.submitMode, check.status,
-                  sandbox.localStorage.getItem(hooks.SETTINGS_KEY)];
+                  sandbox.storedUnchanged];
         })()""",
-        f"""delete sandbox.GM_getValue; delete sandbox.GM_setValue; delete sandbox.GM_deleteValue;
-        sandbox.localStorage.setItem(hooks.SETTINGS_KEY, {json.dumps(raw)});""",
+        f"""const raw = {json.dumps(raw)};
+        let stored;
+        try {{ stored = JSON.parse(raw); }} catch (_) {{ stored = raw; }}
+        sandbox.storedUnchanged = true;
+        sandbox.GM_getValue = () => stored;
+        sandbox.GM_setValue = () => {{ sandbox.storedUnchanged = false; }};""",
     )
-    assert result == [True, "manual_confirm", "blocked", raw]
+    assert result == [True, "manual_confirm", "blocked", True]
 
 
 def test_gm_storage_errors_never_use_the_site_copy_of_settings():

@@ -252,11 +252,11 @@ async def test_userscript_rechecks_changed_settings_from_another_tab(
     await other.evaluate(
         """changed => {
         const key = 'grab160.doctorPagePoller.settings.v2';
-        const settings = JSON.parse(localStorage.getItem(key));
+        const settings = GM_getValue(key);
         if (changed === 'member') settings.member.memberId = 'synthetic-other-member';
         if (changed === 'target') settings.target.doctorId = 'synthetic-other-doctor';
         if (changed === 'disease') settings.booking.diseaseDescription = 'synthetic-new-description';
-        localStorage.setItem(key, JSON.stringify(settings));
+        GM_setValue(key, settings);
     }""",
         changed,
     )
@@ -317,6 +317,7 @@ async def test_userscript_pending_survives_real_browser_restart(tmp_path):
     from playwright.async_api import async_playwright
 
     from tests.contracts.booking.scenarios import USERSCRIPT
+    from tests.integration.conftest import GM_STORAGE
 
     source = USERSCRIPT.read_text(encoding="utf-8")
     profile = tmp_path / "synthetic-browser-profile"
@@ -326,6 +327,7 @@ async def test_userscript_pending_survives_real_browser_restart(tmp_path):
                 str(profile), headless=True, service_workers="block", offline=True
             )
             try:
+                await context.add_init_script(GM_STORAGE)
                 await context.route(
                     "**/*",
                     lambda route: route.fulfill(

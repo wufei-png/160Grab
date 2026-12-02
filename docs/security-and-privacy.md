@@ -32,6 +32,8 @@ webhook body 只发送 event、不透明 run_id/attempt_id、phase、severity、
 
 ## 本地文件与 profile
 
+Tampermonkey 通过扩展存储读写就诊设置。缺少完整的 GM 存储接口时，面板只提供查看和自检。旧版在无扩展环境下保存的网页设置不会自动迁移或删除。升级后请在扩展内重新录入所需字段。核对未决预约还要使用原浏览器中保留的提交记录，请保留该站点的存储。
+
 新建 POSIX 专用目录为 0700、普通文件为 0600。Chromium 启动继承 0077 umask，限制它新建的
 profile 文件；既有文件不递归 chmod、不复制/导出 profile。profile 名仍须通过原有校验，
 选择/读取时拒绝 linked directory/marker。普通用户配置写回与打包模板创建也经过私有文件入口。

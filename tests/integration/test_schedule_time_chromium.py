@@ -91,7 +91,7 @@ async def test_userscript_invalid_config_never_polls(chromium_page):
     page = chromium_page
     await setup(page)
     await page.evaluate(
-        f"""() => {{localStorage.setItem({HOOKS}.SETTINGS_KEY,JSON.stringify({{runtime:{{startAt:'bad'}}}}));window.fetch=async()=>{{requests++;throw Error('unexpected');}};start();}}"""
+        f"""() => {{GM_setValue({HOOKS}.SETTINGS_KEY,{{runtime:{{startAt:'bad'}}}});window.fetch=async()=>{{requests++;throw Error('unexpected');}};start();}}"""
     )
     await page.wait_for_function("finished")
     assert await page.evaluate("requests") == 0

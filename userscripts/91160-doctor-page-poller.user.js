@@ -459,27 +459,25 @@
     return { schema: LOG_SCHEMA, ts: new Date(ts).toISOString(), level: LOG_LEVELS.includes(entry.level) ? entry.level : "info", message: SAFE_LOG_MESSAGES.has(entry.message) ? entry.message : "Diagnostic event.", detail: safeLogDetail(detail) };
   }
 
-  function usesGMStorage() {
-    return typeof GM_getValue === "function" || typeof GM_setValue === "function" || typeof GM_deleteValue === "function";
+  function hasExtensionStorage() {
+    return typeof GM_getValue === "function" && typeof GM_setValue === "function" && typeof GM_deleteValue === "function";
+  }
+
+  function requireExtensionStorage() {
+    if (!hasExtensionStorage()) throw new Error("Tampermonkey storage required.");
   }
 
   function readStoredSettings() {
-    let settings;
-    if (usesGMStorage()) {
-      settings = GM_getValue(SETTINGS_KEY);
-      if (settings === undefined) return null;
-    } else {
-      const raw = localStorage.getItem(SETTINGS_KEY);
-      if (raw === null) return null;
-      settings = JSON.parse(raw);
-    }
+    requireExtensionStorage();
+    const settings = GM_getValue(SETTINGS_KEY);
+    if (settings === undefined) return null;
     if (!isPlainObject(settings)) throw new Error("Invalid stored settings.");
     return settings;
   }
 
   function saveStoredSettings(settings) {
-    if (usesGMStorage()) GM_setValue(SETTINGS_KEY, settings);
-    else localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    requireExtensionStorage();
+    GM_setValue(SETTINGS_KEY, settings);
   }
 
   function readSettings() {
@@ -492,7 +490,7 @@
       if (raw && (raw.settingsVersion !== 5 || raw.runtime?.startAt !== settings.runtime.startAt)) saveStoredSettings(settings);
       return settings;
     } catch (error) {
-      console.error("[160Grab error] Failed to load stored settings; automatic start blocked.");
+      if (hasExtensionStorage()) console.error("[160Grab error] Failed to load stored settings; automatic start blocked.");
       return normalizeSettings({runtime:{startBlocked:true},booking:{submitMode:"manual_confirm"}});
     }
   }
@@ -504,8 +502,8 @@
   }
 
   function resetSettings() {
-    if (usesGMStorage()) GM_deleteValue(SETTINGS_KEY);
-    else localStorage.removeItem(SETTINGS_KEY);
+    requireExtensionStorage();
+    GM_deleteValue(SETTINGS_KEY);
     return normalizeSettings(readStoredSettings());
   }
 
@@ -727,6 +725,7 @@
   }
 
   async function withJournalLock(work) {
+    requireExtensionStorage();
     if (!globalThis.navigator?.locks?.request) throw new Error("leader unavailable");
     return navigator.locks.request(JOURNAL_LOCK, async () => {
       journalWriteActive = true;
@@ -736,6 +735,7 @@
   }
 
   async function withBrowserLeader(work, { reuse = false } = {}) {
+    if (!hasExtensionStorage()) return "AWAITING_MANUAL_CONFIRMATION";
     if (reuse && ownsBrowserLeader()) return work(browserLeader);
     if (browserLeader || !globalThis.navigator?.locks?.request || document.visibilityState === "hidden") {
       pauseForLeaderLoss();
@@ -816,6 +816,12 @@
     try {
       const raw = globalThis.sessionStorage?.getItem(STATE_KEY);
       const state = raw ? { ...defaultState(), ...JSON.parse(raw) } : defaultState();
+      if (!hasExtensionStorage()) {
+        state.running = false;
+        state.controllerId = null;
+        state.pendingBooking = null;
+        state.interactiveConsent = false;
+      }
       const blocked = submissionBlocked();
       let latest = null;
       try { latest = readJournal().attempts.at(-1); } catch (_error) { /* fail closed */ }
@@ -898,7 +904,7 @@
   }
 
   function prepareManualControllerStart(kind) {
-    if (submissionBlocked()) return null;
+    if (!hasExtensionStorage() || submissionBlocked()) return null;
     consentRunNonce = null;
     activeConsentBinding = null;
     consentDenied = false;
@@ -2515,6 +2521,7 @@
   }
 
   const DIAGNOSTIC_MESSAGES = {
+    extension_storage_required: '请使用 Tampermonkey 打开脚本。当前仅可查看面板和自检。',
     web_locks_available: '浏览器互斥能力可用', web_locks_missing: '缺少 Web Locks，自动运行不可用',
     settings_valid: '设置格式有效', settings_unavailable: '设置无效，请在 Settings 修正',
     journal_valid: '本地提交记录有效，无待核对项', journal_not_initialized: '尚未初始化提交记录',
@@ -2534,7 +2541,7 @@
       settings = normalizeSettings(readStoredSettings());
       if (settings.runtime.startBlocked) throw new Error('settings');
       add('settings','ok','settings_valid');
-    } catch (_) { add('settings','blocked','settings_unavailable'); }
+    } catch (_) { add('settings','blocked',hasExtensionStorage() ? 'settings_unavailable' : 'extension_storage_required'); }
     try {
       const raw = localStorage.getItem(JOURNAL_KEY);
       if (raw === null) add('journal','warning','journal_not_initialized');
@@ -2630,8 +2637,9 @@
 
   async function runCanary(level, options = {}) {
     if (!['readonly', 'prepare', 'submit'].includes(level)) throw new Error('Explicit canary level required');
-    if (level === 'readonly') globalThis.sessionStorage.removeItem(CANARY_TARGET_KEY);
     const emptyResult = (status) => ({status, level, polls:0, submitCalls:0, state:null});
+    if (!hasExtensionStorage()) return emptyResult('extension_storage_required');
+    if (level === 'readonly') globalThis.sessionStorage.removeItem(CANARY_TARGET_KEY);
     if (activeCanary || browserLeader) return emptyResult('leader_blocked');
     globalThis.sessionStorage.setItem(CANARY_KEY, 'locked');
     stopRun();
@@ -3396,9 +3404,11 @@
     const settings = readSettings();
     const summary = state.summary;
     const phase = panelPhase(state, summary);
+    const extensionAvailable = hasExtensionStorage();
     const autoSubmitText = settings.booking.autoSubmit ? "ON" : "off";
     hidePanelTooltip();
     body.innerHTML = `
+      ${extensionAvailable ? "" : `<div class="grab160-warning-box" role="status">${DIAGNOSTIC_MESSAGES.extension_storage_required}</div>`}
       <div class="grab160-watch">
         <div class="grab160-stage-rail">${renderStageRail(phase)}</div>
         <div class="grab160-watch-grid">
@@ -3433,19 +3443,19 @@
         </div>
       </div>
       <div class="grab160-buttons grab160-actionbar">
-        <button class="grab160-primary-button" type="button" data-action="start">${state.running ? "Restart" : "Start"}</button>
-        <button class="grab160-danger-button" type="button" data-action="stop">Stop</button>
+        <button class="grab160-primary-button" type="button" data-action="start" ${extensionAvailable ? "" : "disabled"}>${state.running ? "Restart" : "Start"}</button>
+        <button class="grab160-danger-button" type="button" data-action="stop" ${extensionAvailable ? "" : "disabled"}>Stop</button>
         <button type="button" data-action="main">Overview</button>
         <button type="button" data-action="settings">Settings</button>
         <button type="button" data-action="logs">Logs</button>
         <button type="button" data-action="diagnostics">自检</button>
-        <button type="button" data-action="reset-state">Reset State</button>
+        ${extensionAvailable ? `<button type="button" data-action="reset-state">Reset State</button>
         <button type="button" data-action="revoke-consent">撤销授权</button>
         <button type="button" data-action="resolve-booked">核对：已预约</button>
-        <button type="button" data-action="resolve-not-booked">核对：未预约</button>
+        <button type="button" data-action="resolve-not-booked">核对：未预约</button>` : ""}
       </div>
       <div data-diagnostics hidden role="status"></div>
-      <details><summary>本机人工 canary</summary>
+      ${extensionAvailable ? `<details><summary>本机人工 canary</summary>
         <div>先保存日期/时段、就诊人及字段；在医生页运行 readonly，再于本标签手动打开匹配的预约页执行 prepare/submit。</div>
         <button type="button" data-canary-arm>启用 canary 限制</button>
         <select data-canary-level><option value="readonly">readonly</option><option value="prepare">prepare</option><option value="submit">submit</option></select>
@@ -3453,7 +3463,7 @@
         <label><input type="checkbox" data-canary-booking>LIVE_BOOKING=1</label>
         <button type="button" data-canary-run>运行并人工确认</button>
         <div>默认最多 3 次查询、120 秒；无号源返回 inconclusive。限制跨刷新保留；结束后关闭此标签页。</div>
-      </details>
+      </details>` : ""}
       ${state.activeView === "settings" ? renderSettingsView(settings) : ""}
       ${state.activeView === "logs" ? renderLogsView(state, settings) : ""}
     `;
@@ -3489,6 +3499,7 @@
   }
 
   function renderSettingsView(settings) {
+    if (!hasExtensionStorage()) return "";
     const hourRows =
       settings.filters.hours.length > 0 ? settings.filters.hours : ["08:00-09:00"];
     const dayLabels = {
@@ -3882,7 +3893,7 @@
 
   function bootstrapController(controllerId = null) {
     renderPanel();
-    if (canaryLatched()) return;
+    if (!hasExtensionStorage() || canaryLatched()) return;
     const doctorTarget = parseDoctorPageUrl(location.href);
     if (doctorTarget) {
       const claimedControllerId = controllerId || claimPageController("doctor");
@@ -3914,63 +3925,65 @@
 
   globalThis.__GRAB160_CANARY__ = { run: runCanary };
 
-  globalThis.__GRAB160_DOCTOR_POLLER_TEST_HOOKS__ = {
-    diagnosticSnapshot,
-    runCanary, armCanary, runCanaryFromPanel, CANARY_KEY,
-    LEADER_LOCK, JOURNAL_LOCK, ownsBrowserLeader, withBrowserLeader, releaseBrowserLeader, pauseForLeaderLoss,
-    runDoctorPageController, runBookingPageController, ensureSubmissionConsent, revokeConsent, writeSettings, readSettings,
-    JOURNAL_KEY, readJournal, writeJournal: (journal) => withJournalLock(() => writeJournal(journal)), submissionBlocked, beginAttempt, finishAttempt, submitTransaction, resolvePending, startRun, stopRun, resetRuntimeState,
-    appendLog,
-    setSummary,
-    panelPhase,
-    readState,
-    writeState,
-    safeLogDetail,
-    CONFIG_DEFAULTS,
-    SETTINGS_KEY,
-    STATE_KEY,
-    normalizeOptionalValue,
-    normalizeSettings, normalizeStartAtValue, wallTimeValue, startAtInputValue, collectSettingsFromPanel, scheduleDate, waitUntilStartAt,
-    normalizeHourValue,
-    normalizeHours,
-    readCookieValue,
-    resolveCurrentUserKey,
-    findCurrentUserKey,
-    buildUrlWithParams,
-    fetchJsonInsidePage, classifySchedule, retryAfterMs, readResponse, waitReadDelay, handleReadFailure,
-    makeControllerId,
-    isControllerActive,
-    claimPageController,
-    prepareManualControllerStart,
-    parseDoctorPageUrl,
-    parseBookingUrl,
-    buildDoctorUrl,
-    buildBookingUrl,
-    resolveTargetFromSnapshot,
-    parseDoctorSchedulePayload,
-    filterSlots,
-    pickNextSlot,
-    extractRateLimitMessage,
-    chooseAppointmentOption,
-    appointmentKey,
-    parseBookingFormState,
-    scheduleRecordDates, readBookingSnapshot, decideBookingPreparation, applyBookingDecision, selectionReady,
-    readBookingFormReadiness,
-    prepareBookingFormForSubmit,
-    resolveBookingSubmitSettleMs,
-    waitForBookingSubmitSettle,
-    findSubmitControl,
-    triggerSubmitControl,
-    markSubmitInProgress: (...args) => withBrowserLeader(() => markSubmitInProgress(...args)),
-    resolveMemberSelection,
-    inspectBookingPage,
-  };
+  if (DISABLE_AUTO_START || globalThis.__GRAB160_ENABLE_TEST_HOOKS__ === true) {
+    globalThis.__GRAB160_DOCTOR_POLLER_TEST_HOOKS__ = {
+      diagnosticSnapshot,
+      runCanary, armCanary, runCanaryFromPanel, CANARY_KEY,
+      LEADER_LOCK, JOURNAL_LOCK, ownsBrowserLeader, withBrowserLeader, releaseBrowserLeader, pauseForLeaderLoss,
+      runDoctorPageController, runBookingPageController, ensureSubmissionConsent, revokeConsent, writeSettings, readSettings,
+      JOURNAL_KEY, readJournal, writeJournal: (journal) => withJournalLock(() => writeJournal(journal)), submissionBlocked, beginAttempt, finishAttempt, submitTransaction, resolvePending, startRun, stopRun, resetRuntimeState,
+      appendLog,
+      setSummary,
+      panelPhase,
+      readState,
+      writeState,
+      safeLogDetail,
+      CONFIG_DEFAULTS,
+      SETTINGS_KEY,
+      STATE_KEY,
+      normalizeOptionalValue,
+      normalizeSettings, normalizeStartAtValue, wallTimeValue, startAtInputValue, collectSettingsFromPanel, scheduleDate, waitUntilStartAt,
+      normalizeHourValue,
+      normalizeHours,
+      readCookieValue,
+      resolveCurrentUserKey,
+      findCurrentUserKey,
+      buildUrlWithParams,
+      fetchJsonInsidePage, classifySchedule, retryAfterMs, readResponse, waitReadDelay, handleReadFailure,
+      makeControllerId,
+      isControllerActive,
+      claimPageController,
+      prepareManualControllerStart,
+      parseDoctorPageUrl,
+      parseBookingUrl,
+      buildDoctorUrl,
+      buildBookingUrl,
+      resolveTargetFromSnapshot,
+      parseDoctorSchedulePayload,
+      filterSlots,
+      pickNextSlot,
+      extractRateLimitMessage,
+      chooseAppointmentOption,
+      appointmentKey,
+      parseBookingFormState,
+      scheduleRecordDates, readBookingSnapshot, decideBookingPreparation, applyBookingDecision, selectionReady,
+      readBookingFormReadiness,
+      prepareBookingFormForSubmit,
+      resolveBookingSubmitSettleMs,
+      waitForBookingSubmitSettle,
+      findSubmitControl,
+      triggerSubmitControl,
+      markSubmitInProgress: (...args) => withBrowserLeader(() => markSubmitInProgress(...args)),
+      resolveMemberSelection,
+      inspectBookingPage,
+    };
+  }
 
   if (DISABLE_AUTO_START) {
     return;
   }
 
-  if (!submissionBlocked() && readSettings().runtime.autoStart && !readState().running) {
+  if (hasExtensionStorage() && !submissionBlocked() && readSettings().runtime.autoStart && !readState().running) {
     patchState((state) => ({ ...state, running: true }));
   }
   bootstrapController();

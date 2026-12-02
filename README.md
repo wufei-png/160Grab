@@ -100,7 +100,7 @@ uv run --locked python main.py config.yaml --revoke-consent
 
 ## Tampermonkey
 
-导入 [userscript](userscripts/91160-doctor-page-poller.user.js)，在已登录的医生页打开右上角 Settings。配置保存于 Tampermonkey storage（无 GM 能力时使用本地 storage）；授权/attempt journal 单独存同 origin localStorage，不与 Python 共享。
+导入 [userscript](userscripts/91160-doctor-page-poller.user.js)，在已登录的医生页打开面板设置。就诊人、卡号和其他设置只保存到 Tampermonkey。扩展存储接口缺失时可以查看面板和自检，预约运行会停止。授权与提交记录单独保存在网站同源的 localStorage，和 Python 各自独立。
 
 v0.3.7 面板的「自检」可直接查看设置、目标、互斥、页面可见性和未决记录的阻断原因。
 该操作不发网络请求、不清记录；已有脚本请更新原脚本，保留设置和未决 journal。
