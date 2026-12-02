@@ -5,6 +5,39 @@ from pydantic import ValidationError
 from grab.utils.config_loader import load_config
 
 
+@pytest.mark.parametrize("source", ["", "null", "false", "[]", "0", "''"])
+def test_default_config_requires_an_explicit_mapping(tmp_path, source):
+    path = tmp_path / "config.yaml"
+    path.write_text(source)
+    with pytest.raises(ValidationError):
+        load_config(path)
+    path.write_text("{}")
+    assert load_config(path).enable_appoint is False
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "enable_appoint: true",
+        'hours: ["23-25"]',
+        'hours: ["24.5-23"]',
+        'hours: ["09:30-09:00"]',
+        'hours: ["18-18"]',
+        "hours: 8",
+        'sleep_time: "5-3"',
+        'page_action_sleep_time: "-1"',
+        'booking_retry_sleep_time: "later"',
+        'rate_limit_sleep_time: "3000-"',
+        'booking_strategy: "unknown"',
+    ],
+)
+def test_invalid_run_settings_are_rejected_on_load(tmp_path, source):
+    path = tmp_path / "config.yaml"
+    path.write_text(source)
+    with pytest.raises(ValidationError):
+        load_config(path)
+
+
 @pytest.mark.parametrize("strategy", ["auto", "unknown"])
 def test_load_config_rejects_unsupported_auth_strategy(tmp_path, strategy):
     config_file = tmp_path / "config.yaml"

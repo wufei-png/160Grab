@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from grab.utils.browser_channel import BrowserChannel
 from grab.utils.profile_name import validate_profile_name
-from grab.utils.runtime import normalize_hour_value
+from grab.utils.runtime import normalize_hour_value, sleep_time_bounds
 from grab.utils.schedule_time import schedule_instant
 
 
@@ -206,7 +206,7 @@ class GrabConfig(BaseModel):
     enable_appoint: bool = False
     appoint_time: datetime | None = None
     schedule: ScheduleConfig = Field(default_factory=ScheduleConfig)
-    booking_strategy: str = "page"
+    booking_strategy: Literal["page"] = "page"
     booking: BookingConfig = Field(default_factory=BookingConfig)
     auth: AuthConfig = Field(default_factory=AuthConfig)
     browser: BrowserConfig = Field(default_factory=BrowserConfig)
@@ -216,6 +216,8 @@ class GrabConfig(BaseModel):
 
     @model_validator(mode="after")
     def normalize_appoint_time(self):
+        if self.enable_appoint and self.appoint_time is None:
+            raise ValueError("enable_appoint requires appoint_time")
         if self.appoint_time is not None:
             naive = self.appoint_time.tzinfo is None
             self.appoint_time = schedule_instant(
@@ -234,7 +236,20 @@ class GrabConfig(BaseModel):
     def normalize_hours(cls, value):
         if value is None:
             return []
+        if not isinstance(value, (list, tuple)):
+            raise ValueError("hours must be a list of time ranges")
         return [normalize_hour_value(item) for item in value]
+
+    @field_validator(
+        "sleep_time",
+        "page_action_sleep_time",
+        "booking_retry_sleep_time",
+        "rate_limit_sleep_time",
+    )
+    @classmethod
+    def validate_delay(cls, value: str) -> str:
+        sleep_time_bounds(value)
+        return value
 
 
 class LoginResult(BaseModel):

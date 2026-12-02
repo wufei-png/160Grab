@@ -15,7 +15,7 @@ def test_parse_sleep_time_fixed_value_returns_exact_delay():
 
 def test_normalize_hour_value_supports_compact_integer_ranges():
     assert normalize_hour_value("8-9") == "08:00-09:00"
-    assert normalize_hour_value("18-18") == "18:00-18:00"
+    assert normalize_hour_value("18-19") == "18:00-19:00"
 
 
 def test_normalize_hour_value_preserves_precise_format():

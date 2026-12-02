@@ -8,7 +8,7 @@ from grab.observability.safe_logging import logger
 
 def load_config(path: str | Path) -> GrabConfig:
     yaml = YAML(typ="safe")
-    data = yaml.load(Path(path).read_text(encoding="utf-8")) or {}
+    data = yaml.load(Path(path).read_text(encoding="utf-8"))
     config = GrabConfig.model_validate(data)
     for field in ("username", "password", "ocr"):
         if getattr(config, field):

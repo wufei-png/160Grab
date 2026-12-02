@@ -2,37 +2,29 @@ import random
 import re
 
 
-def parse_sleep_time(value: str) -> int:
-    if "-" not in value:
-        return int(value)
+def sleep_time_bounds(value: str) -> tuple[int, int]:
+    start, separator, end = value.partition("-")
+    minimum = int(start)
+    maximum = int(end) if separator else minimum
+    if minimum < 0 or maximum < minimum:
+        raise ValueError("Expected a nonnegative delay or an ascending delay range")
+    return minimum, maximum
 
-    start, end = value.split("-", maxsplit=1)
-    return random.randint(int(start), int(end))
+
+def parse_sleep_time(value: str) -> int:
+    minimum, maximum = sleep_time_bounds(value)
+    return minimum if minimum == maximum else random.randint(minimum, maximum)
 
 
 def _normalize_hour_endpoint(value: str) -> str:
-    value = str(value).strip()
-
-    integer_match = re.fullmatch(r"(\d{1,2})", value)
-    if integer_match:
-        return f"{int(integer_match.group(1)):02d}:00"
-
-    half_hour_match = re.fullmatch(r"(\d{1,2})\.(0|5)", value)
-    if half_hour_match:
-        hour, decimal = half_hour_match.groups()
-        minute = "00" if decimal == "0" else "30"
-        return f"{int(hour):02d}:{minute}"
-
-    precise_match = re.fullmatch(r"(\d{1,2}):(\d{2})", value)
-    if precise_match:
-        hour, minute = precise_match.groups()
-        hour_int = int(hour)
-        minute_int = int(minute)
-        if not (0 <= hour_int <= 23 and 0 <= minute_int <= 59):
-            raise ValueError
-        return f"{hour_int:02d}:{minute_int:02d}"
-
-    raise ValueError
+    match = re.fullmatch(r"(\d{1,2})(?:\.(0|5)|:(\d{2}))?", value.strip())
+    if not match:
+        raise ValueError
+    hour, decimal, minutes = match.groups()
+    minute = 30 if decimal == "5" else int(minutes or 0)
+    if int(hour) > 23 or minute > 59:
+        raise ValueError
+    return f"{int(hour):02d}:{minute:02d}"
 
 
 def normalize_hour_value(value: str) -> str:
@@ -51,4 +43,6 @@ def normalize_hour_value(value: str) -> str:
             "Invalid hour format. Use HH:MM-HH:MM, H-H, H.5-H, or mixed variants like 9:30-10."
         ) from exc
 
+    if start >= end:
+        raise ValueError("Hour range start must be earlier than its end")
     return f"{start}-{end}"
