@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 from tests.contracts.booking.scenarios import USERSCRIPT
@@ -89,3 +91,115 @@ async def test_primary_actions_fit_and_view_changes_preserve_edits(
     assert await panel.locator("[aria-current=page]").inner_text() == "设置"
     assert await panel.evaluate("p => p.scrollWidth === p.clientWidth")
     assert await panel.locator('button:not([type="button"])').count() == 0
+
+
+async def test_verification_applies_only_to_the_displayed_attempt(chromium_page):
+    page = chromium_page
+    await page.set_viewport_size({"width": 360, "height": 640})
+    panel = await open_panel(page)
+    assert await panel.locator('[data-action^="resolve-"]').count() == 0
+    empty = await page.evaluate(f"""async () => {{
+        const h = {HOOKS};
+        h.writeState({{...h.readState(), running:true}});
+        const resolved = await h.resolvePending(false);
+        return [resolved, h.readState().running, localStorage.getItem(h.JOURNAL_KEY)];
+    }}""")
+    assert empty == [False, True, None]
+    first, second = await page.evaluate(f"""async () => {{
+        const h = {HOOKS};
+        const first = await h.beginAttempt(['SYN_FIRST']);
+        const other = {{...first, attempt_id:'1'.repeat(32), booking_ref:'2'.repeat(64)}};
+        const journal = h.readJournal();
+        journal.attempts.push(other);
+        await h.writeJournal(journal);
+        return [first.attempt_id, other.attempt_id];
+    }}""")
+    await panel.locator('[data-action="main"]').click()
+    assert await panel.locator('[data-action="start"]').is_disabled()
+    assert await panel.evaluate("p => p.scrollWidth === p.clientWidth")
+    assert first in await panel.get_by_role("region", name="核对未决预约").inner_text()
+    prompts = []
+
+    async def answer(dialog):
+        prompts.append(dialog.message)
+        if len(prompts) == 1:
+            await dialog.dismiss()
+        else:
+            await dialog.accept()
+
+    page.on("dialog", answer)
+    await panel.locator('[data-action="resolve-booked"]').click()
+    assert await page.evaluate(f"{HOOKS}.readJournal().audit") == []
+    await panel.locator('[data-action="resolve-booked"]').click()
+    await page.wait_for_function(f"{HOOKS}.readJournal().audit.length === 1")
+    assert first in prompts[0] and first in prompts[1]
+    assert second in await panel.get_by_role("region", name="核对未决预约").inner_text()
+    assert await panel.locator('[data-action="start"]').is_disabled()
+    await panel.locator('[data-action="resolve-not-booked"]').click()
+    await page.wait_for_function(f"{HOOKS}.readJournal().audit.length === 2")
+    audit = await page.evaluate(f"{HOOKS}.readJournal().audit")
+    assert [(r["attempt_id"], r["state"]) for r in audit] == [
+        (first, "CONFIRMED_SUCCESS"),
+        (second, "CONFIRMED_NO_EFFECT"),
+    ]
+    assert second in prompts[-1]
+    assert await panel.locator('[data-action^="resolve-"]').count() == 0
+
+
+async def test_other_tab_resolving_first_preserves_its_verified_outcome(chromium_page):
+    page = chromium_page
+    panel = await open_panel(page)
+    attempt = await page.evaluate(f"{HOOKS}.beginAttempt(['SYN_RACE'])")
+    await panel.locator('[data-action="main"]').click()
+    other = await page.context.new_page()
+    await other.goto(page.url)
+    await other.evaluate(USERSCRIPT.read_text(encoding="utf-8"))
+    await other.evaluate(f"""() => {{
+        navigator.locks.request({HOOKS}.JOURNAL_LOCK,
+            () => new Promise(resolve => {{ window.unlock = resolve; }}));
+    }}""")
+    await other.wait_for_function("typeof unlock === 'function'")
+    await other.evaluate(
+        f"""id => {{ window.verified = {HOOKS}.finishAttempt(id, 'CONFIRMED_NO_EFFECT', true); }}""",
+        attempt["attempt_id"],
+    )
+    page.on("dialog", lambda dialog: dialog.accept())
+    await panel.locator('[data-action="resolve-booked"]').click()
+    await other.evaluate("async () => { unlock(); await verified; }")
+    await panel.locator('[data-action="resolve-booked"]').wait_for(state="detached")
+    audit = await page.evaluate(f"{HOOKS}.readJournal().audit")
+    assert [(r["attempt_id"], r["state"]) for r in audit] == [
+        (attempt["attempt_id"], "CONFIRMED_NO_EFFECT")
+    ]
+
+
+async def test_verification_waits_for_an_inflight_controller(chromium_page):
+    page = chromium_page
+    panel = await open_panel(page)
+    await page.evaluate(f"""() => {{
+        const h = {HOOKS};
+        window.active = h.withBrowserLeader(async () => {{
+            await h.beginAttempt(['SYN_INFLIGHT']);
+            await new Promise(resolve => {{ window.finish = resolve; }});
+        }});
+    }}""")
+    await page.wait_for_function("typeof finish === 'function'")
+    await panel.locator('[data-action="main"]').click()
+    prompts = []
+    notified = asyncio.Event()
+
+    async def accept(dialog):
+        prompts.append(dialog.type)
+        await dialog.accept()
+        if dialog.type == "alert":
+            notified.set()
+
+    page.on("dialog", accept)
+    await panel.locator('[data-action="resolve-not-booked"]').click()
+    await asyncio.wait_for(notified.wait(), timeout=5)
+    assert await page.evaluate(
+        f"{HOOKS}.ownsBrowserLeader() && {HOOKS}.submissionBlocked()"
+    )
+    await page.evaluate("async () => { finish(); await active; }")
+    assert prompts == ["confirm", "alert"]
+    assert await page.evaluate(f"{HOOKS}.readJournal().audit") == []

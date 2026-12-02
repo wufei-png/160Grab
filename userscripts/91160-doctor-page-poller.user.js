@@ -525,13 +525,16 @@
     const keys = (value, expected) => isPlainObject(value) && Object.keys(value).sort().join() === expected.sort().join();
     if (!keys(journal, ["version", "salt", "attempts", "consents", "audit"]) || journal.version !== 1 ||
         !/^[a-f0-9]{64}$/.test(journal.salt) || !Array.isArray(journal.attempts) || !Array.isArray(journal.consents) || !Array.isArray(journal.audit)) throw new Error("storage");
+    const attemptIds = new Set();
     for (const r of journal.attempts) {
       if (!keys(r, ["attempt_id", "booking_ref", "state", "created_at", "updated_at", "evidence_type", "failure_class", "human_action_required"]) ||
-          !/^[a-f0-9]{32}$/.test(r.attempt_id) || !/^[a-f0-9]{64}$/.test(r.booking_ref) ||
+          typeof r.attempt_id !== "string" || !/^[a-f0-9]{32}$/.test(r.attempt_id) ||
+          attemptIds.has(r.attempt_id) || !/^[a-f0-9]{64}$/.test(r.booking_ref) ||
           !(UNRESOLVED.has(r.state) || TERMINAL.has(r.state)) ||
           !Number.isFinite(Date.parse(r.created_at)) || !Number.isFinite(Date.parse(r.updated_at)) ||
           !["none", "matched_business", "human_verified"].includes(r.evidence_type) ||
           ![null, "post_submit", "business_rejected", "interrupted"].includes(r.failure_class) || typeof r.human_action_required !== "boolean" || r.human_action_required !== UNRESOLVED.has(r.state) || TERMINAL.has(r.state) !== (r.evidence_type !== "none")) throw new Error("storage");
+      attemptIds.add(r.attempt_id);
     }
     for (const r of journal.consents) {
       if (!keys(r, ["binding_ref", "policy_version"]) || !/^[a-f0-9]{64}$/.test(r.binding_ref) || !["submit-v0", POLICY_VERSION].includes(r.policy_version)) throw new Error("storage");
@@ -630,15 +633,38 @@
     writeJournal(journal);
   }
 
-  async function resolvePending(booked) {
-    return withJournalLock(() => resolvePendingOwned(booked)).catch(() => pauseForLeaderLoss());
-  }
-
-  function resolvePendingOwned(booked) {
-    if (!globalThis.confirm("请先在原站预约记录核对每个未决预约。确认核对结果为" + (booked ? "已预约" : "未预约") + "？")) return;
-    for (const r of readJournal().attempts.filter((r) => UNRESOLVED.has(r.state))) finishAttemptOwned(r.attempt_id, booked ? "CONFIRMED_SUCCESS" : "CONFIRMED_NO_EFFECT", true);
-    stopRun();
-    renderPanel();
+  async function resolvePending(booked, attemptId) {
+    if (!hasExtensionStorage()) return false;
+    try {
+      const pending = readJournal().attempts.filter(r => UNRESOLVED.has(r.state));
+      const record = attemptId === undefined && pending.length === 1
+        ? pending[0] : pending.find(r => r.attempt_id === attemptId);
+      if (!record) {
+        if (attemptId !== undefined) refreshPanel();
+        return false;
+      }
+      const created = new Date(record.created_at).toLocaleString("zh-CN");
+      if (!globalThis.confirm(`已在原站核对 ${created} 的这笔提交？\n记录 ${record.attempt_id}\n登记为「${booked ? "已预约" : "未预约"}」。`)) return false;
+      // A live controller may still click or record evidence after a durable begin.
+      const resolved = await navigator.locks.request(LEADER_LOCK, { ifAvailable: true }, lock => {
+        if (!lock) {
+          globalThis.alert("当前仍有预约操作在运行。请等待它结束，再核对原站记录。");
+          return false;
+        }
+        return withJournalLock(() => {
+          // A different tab may have resolved the displayed ID during confirmation.
+          if (!readJournal().attempts.some(r => r.attempt_id === record.attempt_id && UNRESOLVED.has(r.state))) return false;
+          finishAttemptOwned(record.attempt_id, booked ? "CONFIRMED_SUCCESS" : "CONFIRMED_NO_EFFECT", true);
+          return true;
+        });
+      });
+      if (resolved) stopRun();
+      else refreshPanel();
+      return resolved;
+    } catch (_) {
+      stopRun("Submission outcome unknown; verify original site records.");
+      return false;
+    }
   }
 
   let consentRunNonce = null;
@@ -1095,6 +1121,7 @@
     const startButton = body.querySelector('[data-action="start"]');
     if (startButton) {
       startButton.textContent = state.running ? "重新开始" : "开始";
+      startButton.disabled = !hasExtensionStorage() || settings.runtime.startBlocked || state.outcome === "OUTCOME_UNKNOWN";
     }
   }
 
@@ -3411,6 +3438,12 @@
     const extensionAvailable = hasExtensionStorage();
     hidePanelTooltip();
     const view = state.activeView;
+    let pending = [];
+    if (view === "main" && extensionAvailable && state.outcome === "OUTCOME_UNKNOWN") {
+      try { pending = readJournal().attempts.filter(r => UNRESOLVED.has(r.state)); }
+      catch (_) { /* Self-check reports an unreadable journal. */ }
+    }
+    const record = pending[0];
     body.innerHTML = `
       ${extensionAvailable ? "" : `<div class="grab160-warning-box" role="status">${DIAGNOSTIC_MESSAGES.extension_storage_required}</div>`}
       <div class="grab160-actionbar">
@@ -3438,14 +3471,21 @@
         <span class="grab160-status" data-panel-summary-message></span>
         <span class="grab160-muted" data-panel-summary-detail></span>
       </div>
+      ${record ? `<section class="grab160-warning-box" aria-label="核对未决预约">
+        <strong>待核对预约（${pending.length} 笔）</strong>
+        <div>提交时间 ${htmlEscape(new Date(record.created_at).toLocaleString("zh-CN"))}</div>
+        <div>记录 <code>${htmlEscape(record.attempt_id)}</code></div>
+        <div class="grab160-buttons">
+          <button type="button" data-action="resolve-booked">核对：已预约</button>
+          <button type="button" data-action="resolve-not-booked">核对：未预约</button>
+        </div>
+      </section>` : ""}
       ${view === "settings" ? renderSettingsView(settings) : ""}
       ${view === "logs" ? renderLogsView(state, settings) : ""}
       ${extensionAvailable ? `<details class="grab160-section"><summary>运行维护</summary>
         <div class="grab160-section-body"><div class="grab160-buttons">
           <button type="button" data-action="reset-state">重置运行状态</button>
           <button class="grab160-danger-button" type="button" data-action="revoke-consent">撤销授权</button>
-          <button type="button" data-action="resolve-booked">核对：已预约</button>
-          <button type="button" data-action="resolve-not-booked">核对：未预约</button>
         </div></div>
       </details>
       <details class="grab160-section"><summary>本机人工 canary</summary>
@@ -3464,8 +3504,8 @@
     body.querySelector('[data-canary-arm]')?.addEventListener("click", armCanary);
     body.querySelector('[data-canary-run]')?.addEventListener("click", () => { void runCanaryFromPanel(body).catch(() => globalThis.alert('Canary stopped; inspect original site manually.')); });
     body.querySelector('[data-action="revoke-consent"]')?.addEventListener("click", revokeConsent);
-    body.querySelector('[data-action="resolve-booked"]')?.addEventListener("click", () => resolvePending(true));
-    body.querySelector('[data-action="resolve-not-booked"]')?.addEventListener("click", () => resolvePending(false));
+    body.querySelector('[data-action="resolve-booked"]')?.addEventListener("click", () => resolvePending(true, record.attempt_id));
+    body.querySelector('[data-action="resolve-not-booked"]')?.addEventListener("click", () => resolvePending(false, record.attempt_id));
     body.querySelector('[data-action="start"]')?.addEventListener("click", startRun);
     body.querySelector('[data-action="stop"]')?.addEventListener("click", () => stopRun());
     body.querySelector('[data-action="main"]')?.addEventListener("click", () => setActiveView("main"));
