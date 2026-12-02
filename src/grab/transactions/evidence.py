@@ -1,6 +1,6 @@
-"""A seam for verified read-only business evidence adapters (live work: S06).
+"""Read-only business evidence for a specific booking.
 
-No DOM marker or server message is trusted by default.
+A terminal outcome requires the same target, member, schedule and time selection.
 """
 
 from dataclasses import dataclass

@@ -8,12 +8,13 @@
 
 ## 文档入口
 
-- [2026-10-19 项目审核、修复与待办](docs/project-status-2026-10-19.md)
+- [2026-12-02 全项目审核与验收清单](docs/project-audit-2026-12-02.md)
+- [2026-10-19 项目审核记录](docs/project-status-2026-10-19.md)
 - [当前架构与证据边界](docs/current-architecture.md)
 - [两路径预约业务合同](docs/booking-contract.md)
 - [日志、隐私、权限与清理](docs/security-and-privacy.md)
 - [本机人工 canary 与脱敏夹具](docs/live-canary.md)
-- [集成验收、配置迁移与未覆盖 gate](docs/integration-acceptance.md)
+- [集成验收与配置迁移记录](docs/integration-acceptance.md)
 - [历史改进建议](docs/future-improvements.md)（历史原文不作为当前操作说明）
 
 ## Python 快速开始
@@ -48,7 +49,7 @@ uv run --locked python main.py config.yaml
 它不启动浏览器、不发请求、不改 profile 或提交记录；`blocked` 退出 2，`warning` 仍可能需要人工登录/选择。
 这项本机检查不证明服务端会话有效，现场核验使用只读 canary。
 
-完整示例见 [config/example.yaml](config/example.yaml)。
+配置文件需要一个 YAML 映射。要全部采用内置默认值，请写 `{}`。空文件、无效区间或不支持的预约策略会在打开浏览器前报错。[公开配置示例](config/example.yaml)
 
 | 字段 | 当前行为 |
 |---|---|
@@ -59,13 +60,13 @@ uv run --locked python main.py config.yaml
 | `browser.session_refresh_interval_seconds` | 保留旧字段；正常有效轮询不再周期保活。缺 key 时仅必要低频诊断，至少 60 秒一轮 |
 | `browser.session_recovery_max_attempts` / `session_recovery_cooldown_seconds` | 仅 confirmed expired 才 bounded 人工恢复；恢复后重新捕获目标/成员/授权并核对 pending |
 | `browser.stealth` | 保留默认补丁，可关闭；不替代站点协议与限频边界 |
-| `member_id` / `doctor_ids` / `weeks` / `days` / `hours` | 就诊人和号源过滤；hours 支持整点/半小时区间，如 `8-9`、`09:00-09:30`，预约时段与配置范围重叠即可匹配 |
-| `sleep_time` | 默认 `3000-5000` ms；轮询下限 3 秒，更小配置不能缩短该下限 |
+| `member_id` / `doctor_ids` / `weeks` / `days` / `hours` | 就诊人与号源筛选。Python 接受小时、半小时小数和 `HH:MM`，如 `8-9`、`9.5-10`。起止时间必须在同一天的 00:00 至 23:59 之间，且开始早于结束。重叠即可匹配，`[]` 表示不限 |
+| `sleep_time` | Python 内置默认值为 `"3000"` 毫秒，公开模板和用户脚本采用 3000–5000 毫秒。实际查询至少间隔 3 秒 |
 | `page_action_sleep_time` | 打开/提交前停顿，默认 `400-900` ms |
 | `booking_retry_sleep_time` | 仅提交前打开/准备瞬态失败间隔，默认 `2000-4000` ms，最多三次；不重试最终 click |
 | `rate_limit_sleep_time` | 只读限频冷却下限，默认 `15000-25000` ms；遵守更长 Retry-After |
 | `schedule.timezone` / `late_start_grace_seconds` | 默认 `Asia/Shanghai`/30 秒；刷号日期按此时区取当天 |
-| `enable_appoint` / `appoint_time` | 推荐 offset ISO（如 `2030-01-01T08:00:00+08:00`）；旧 naive 按配置时区解释并提示迁移。DST 歧义/不存在拒绝；迟到 ≤30 秒开始，超时须人工确认，非交互停止 |
+| `enable_appoint` / `appoint_time` | `enable_appoint: true` 时必须填写 `appoint_time`。推荐带偏移量的 ISO 时间，如 `2030-01-01T08:00:00+08:00`。旧本地时间按配置时区解释，夏令时歧义或不存在的时间会报错。超过配置的宽限期需人工确认 |
 | `booking.submit_mode` | 默认 `auto`，本地明确授权独立于配置；`manual_confirm` 仅准备后交人工 |
 | `booking.clinic_card` / `disease_description` / `address` | 默认为空；只填空控件，已有值保留，冲突交人工；card 不从证件复制，地区只认唯一精确 option value/完整文字 |
 | `logging.jsonl_dir` / `heartbeat_interval_seconds` | 默认 `~/.160grab/logs`/300 秒，输出固定消息与白名单字段 |
@@ -78,6 +79,8 @@ uv run --locked python main.py config.yaml
 配置迁移不要求全局 config_version；字段默认和弃用提示独立验收。配置授权开关不能替代实际确认。回滚可切人工模式、Chromium、doctor-only；旧二进制回滚前须人工核对未决记录，不能清 journal 或恢复盲重试、弱成功、伪造字段。
 
 ## 未决提交与退出码
+
+每条维护命令只选一个操作。清理预览使用 `--cleanup-data --dry-run`，核对结果需同时指定 `--resolve-attempt` 与 `--resolution`。
 
 | 结果 | CLI exit | 行为 |
 |---|---|---|
@@ -100,25 +103,20 @@ uv run --locked python main.py config.yaml --revoke-consent
 
 ## Tampermonkey
 
-导入 [userscript](userscripts/91160-doctor-page-poller.user.js)，在已登录的医生页打开面板设置。就诊人、卡号和其他设置只保存到 Tampermonkey。扩展存储接口缺失时可以查看面板和自检，预约运行会停止。授权与提交记录单独保存在网站同源的 localStorage，和 Python 各自独立。
+在 Tampermonkey 中安装脚本。已有安装时，在原脚本中更新并保存，以沿用扩展设置和本机提交记录。在已登录的医生详情页可以看到「挂号值守」面板，标题下方显示脚本版本。[用户脚本](userscripts/91160-doctor-page-poller.user.js)
 
-v0.3.7 面板的「自检」可直接查看设置、目标、互斥、页面可见性和未决记录的阻断原因。
-该操作不发网络请求、不清记录；已有脚本请更新原脚本，保留设置和未决 journal。
+1. 打开「设置」。就诊人、卡号、病情和地址仅保存在扩展存储中。缺少扩展存储接口时，面板和「自检」仍可查看，预约运行与保存会停用。旧版若曾将设置存到网页，请在扩展中重新录入。升级保留原站已有数据。[存储说明](docs/security-and-privacy.md)
+2. 在「就诊人与地址」中指定就诊人 ID 或可唯一匹配的完整显示名称。留空时只接受唯一可识别的成员。卡号、病情和地址默认留空，按实际需要填写。字段冲突和站点协议由人工处理。
+3. 在「排班与时间」设置排班起始日期、星期、出诊时段和具体时段。时间框支持整点或半点，可以添加多段，移除全部即为不限。计划启动时间使用所选时区，默认 `Asia/Shanghai`。自动启动超过宽限期时会暂停，由用户点击「开始」后确认。
+4. 在「提交设置」选择「人工确认」或默认的「授权后自动提交」，点击「保存设置」。首次使用可先选择「人工确认」查看准备好的表单。旧 `autoSubmit=false` 会迁移为人工模式。
+5. 点击「开始」后，脚本取得同一浏览器配置、同一网站的运行锁，核对医生并查询排班。预约页会重新获取运行锁，核对医院、科室和号源。目标、就诊人或填表设置在等待期间改变时，本次操作暂停。
+6. 自动模式在点击最终提交前展示目标、就诊人和行为供确认。无法可靠识别账号时，授权仅本页面运行有效。点击后缺少可核实的业务结果会显示「待核对」并停止。先查原站预约记录，再在「概览」依照提交时间和记录编号逐笔登记结果。
 
-1. 明确配置 `memberId` 或完整、唯一的 `memberLabel`；唯一正确候选才可选择，多候选/身份警告交人工。
-2. card、病情、Province/City/Area/详细地址默认全空，只用已知真实值。已有非空值不覆盖；未接受的协议不自动勾选。
-3. 设置 weeks/days/hours、Appointment From（查询起点）和 Start At（启动时间）；时区默认 Asia/Shanghai，Start At 保存带 offset 的 ISO，DST 需 offset 消歧。迟到的 Auto Start/reload 停下，只允许本 document 新 Start 确认。
-4. `booking.submitMode` 默认 auto；旧 `autoSubmit=false` 迁人工，true 迁 auto 仍须新授权。首次验证可选人工模式或本机 readonly/prepare canary。
-5. 点 Start 后取得同 browser profile、同 origin 的 Web Lock，解析目标并查询；命中导航到 ystep1，目标文档重新 acquire。
-6. 精确准备后，auto 弹出目标/就诊人和行为确认；授权仅本次页面运行有效，拒绝切人工。先 durable SUBMITTING 再 native click 一次，无现场 adapter 时 UNKNOWN 停下。
+「自检」在本机检查设置、页面目标、运行锁、可见性和待核对记录，发送的网络请求为零。「运行维护」可重置运行状态、撤销授权。待核对记录独立保存在网站同源存储中，重置、撤销和刷新都会保留这些记录。页面隐藏、失锁或浏览器缺少 Web Locks 时，自动运行暂停。
 
-面板有 Start/Stop、Overview/Settings/Logs、Reset State、撤销授权和人工核对已预约/未预约。Stop/reset/刷新/重启都不清 durable pending；Reset 不清配置，也不重置连续只读失败预算或缩短冷却。后台隐藏、pagehide、失锁或过期暂停；无 Web Locks 禁自动运行。
+设置版本仍为 5。早于 v4 的配置中，脚本曾生成的默认地区和通用病情会在迁移时清除，请按实际资料重新填写。v4 起明确填写的字段继续沿用。旧提交尝试次数仅迁移为表单准备次数上限，最多三次。
 
-预约页必须匹配医生页传递的医院、科室及号源。等待提交时变更目标、就诊人、筛选或填表设置会暂停当前操作；重新 Start 后核对更新后的场景和授权。
-
-settingsVersion=5：旧版自动生成的广东/深圳/南山区、通用病情等来源不可区分，迁移时清除后需明确重新输入；v4 已明确的真实字段保留。旧 maxSubmitAttempts 只迁到最多三次的 pre-submit 预算。`autoReturnAfterSubmitFailure` 不能绕过 UNKNOWN，字段/时段不匹配或必填缺失不换号绕过。
-
-缺 key/未知 schema 停下人工核对；明确 10021/login redirect 清缓存并停下等待人工登录后按 Start，不能自动刷新重试。轮询预算/取消/冷却和 Python 合同一致。2026-11-16 的 v0.3.6 已在真实 Tampermonkey sandbox 完成只读、准备和一次提交，并在官网核对预约成功；v0.3.7 收紧了表单检查，现场范围和限制见 [现场 canary 记录](docs/live-canary.md)。
+登录失效后请手动登录，再回到医生页点击「开始」。原设置中的自动返回、后台保活和提交失败重试间隔仅作旧数据兼容。2026-11-16 的 v0.3.6 有真实扩展和原站核对记录，v0.3.8 的验收范围见本次审核。[历史现场记录](docs/live-canary.md) · [当前审核清单](docs/project-audit-2026-12-02.md)
 
 ## 日志与本机调试
 

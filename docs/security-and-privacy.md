@@ -32,7 +32,7 @@ webhook body 只发送 event、不透明 run_id/attempt_id、phase、severity、
 
 ## 本地文件与 profile
 
-Tampermonkey 通过扩展存储读写就诊设置。缺少完整的 GM 存储接口时，面板只提供查看和自检。旧版在无扩展环境下保存的网页设置不会自动迁移或删除。升级后请在扩展内重新录入所需字段。核对未决预约还要使用原浏览器中保留的提交记录，请保留该站点的存储。
+Tampermonkey 通过扩展存储读写就诊设置。打开设置时，字段会渲染在当前网页的面板中，页面脚本可以读取这些已显示的值。缺少完整的 GM 存储接口时，面板只提供查看和自检。旧版保存在网页中的设置仍可由同源脚本读取。升级后请在扩展内重新录入所需字段。如需手动清除旧副本，只移除网页 localStorage 的 `grab160.doctorPagePoller.settings.v2`。请保留同一浏览器中的 `grab160.submissionJournal.v1`，供跨刷新核对未决预约和授权。
 
 新建 POSIX 专用目录为 0700、普通文件为 0600。Chromium 启动继承 0077 umask，限制它新建的
 profile 文件；既有文件不递归 chmod、不复制/导出 profile。profile 名仍须通过原有校验，

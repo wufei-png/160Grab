@@ -23,7 +23,7 @@ DISCOVERED -> PREPARED -> AWAITING_MANUAL_CONFIRMATION
 - 持久记录只保存 attempt_id、不透明 booking_ref、状态、时间、证据类型、failure_class、
   human_action_required；不保存完整响应、URL query 或诊疗资料。损坏或未知版本 fail closed。
 - 重启后的未解决 `SUBMITTING` 按 UNKNOWN 展示，不得被 retention 删除。
-  人工核对“已预约/未预约”后解决并留最小审计事件；撤销授权不清未决记录。
+  人工按记录编号逐笔核对，登记“已预约”或“未预约”并留下审计事件。用户脚本的「概览」还显示提交时间。运行中的控制器结束后才可登记，其他标签页已登记的结果会保留。撤销授权保留未决记录。
 - 成功必须有明确匹配当前预约的成功页、业务响应或订单。
   HTTP 200/302、URL 变化、form 消失仅为弱观测；没有实证 adapter 时保守 UNKNOWN。
 - 只有明确业务拒绝才是 `CONFIRMED_NO_EFFECT`；timeout、5xx、限频或弱页面变化均不算。

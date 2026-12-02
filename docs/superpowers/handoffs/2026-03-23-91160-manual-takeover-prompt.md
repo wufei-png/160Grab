@@ -3,18 +3,18 @@
 把下面这段提示词直接粘到新会话里即可。
 
 ```text
-继续 /home/wufei/github.com/wufei-png/160Grab 的 91160 手动登录接管版本开发。
+在 160Grab 仓库根目录继续 91160 手动登录接管版本开发。
 
 先读这些文件，再继续工作：
-- /home/wufei/github.com/wufei-png/160Grab/docs/superpowers/handoffs/2026-03-23-91160-manual-takeover.md
-- /home/wufei/github.com/wufei-png/160Grab/README.md
-- /home/wufei/github.com/wufei-png/160Grab/main.py
-- /home/wufei/github.com/wufei-png/160Grab/src/grab/services/auth.py
-- /home/wufei/github.com/wufei-png/160Grab/src/grab/services/session.py
-- /home/wufei/github.com/wufei-png/160Grab/src/grab/services/schedule.py
-- /home/wufei/github.com/wufei-png/160Grab/src/grab/services/booking.py
-- /home/wufei/github.com/wufei-png/160Grab/tests/services/test_session.py
-- /home/wufei/github.com/wufei-png/160Grab/tests/core/test_runner.py
+- docs/superpowers/handoffs/2026-03-23-91160-manual-takeover.md
+- README.md
+- main.py
+- src/grab/services/auth.py
+- src/grab/services/session.py
+- src/grab/services/schedule.py
+- src/grab/services/booking.py
+- tests/services/test_session.py
+- tests/core/test_runner.py
 
 重要背景：
 - 当前最终目标已经变更，默认策略不再是自动登录 + OCR

@@ -16,7 +16,7 @@
 120 秒 run 预算，参数上限分别 10 次/600 秒；轮询至少间隔 3 秒并保留配置的更慢间隔。
 人工 ready/prepare/submit 等待计入 run 预算。Python 浏览器启动另有 30 秒、初始首页导航 20 秒预算。
 JS 原生确认框可能暂停浏览器 timer；恢复后以单调 deadline 复核，超时不再填表或提交。
-人工可以随时拒绝、Stop 或关闭页面；迟到 continuation 无权恢复操作。
+人工可以随时拒绝、点击「停止」或关闭页面；迟到 continuation 无权恢复操作。
 无号源/超时是 inconclusive；缺场景、登录态、readiness、profile、互斥或 pending 是 blocker。
 Python readiness 结果的 `blockers` 仅包含允许公开的固定分类，未知分类归为 `unclassified`；不包含页面值。
 `submit_calls`/`submitCalls` 是提交入口调用数，**不等于确认成功或实际 click 数**。
@@ -61,9 +61,9 @@ submit 只有在人工已针对**本次具体场景**批准时设置 `LIVE_LEVEL
 
 ## userscript 本机操作
 
-在 Tampermonkey 面板保存日期、时段、就诊人及允许使用的真实字段；先关闭 Auto Start。
+在 Tampermonkey 面板保存日期、时段、就诊人及允许使用的真实字段；先关闭「打开页面时启动」。
 展开「本机人工 canary」，点击「启用 canary 限制」。限制记录只含固定标记，
-同标签页的导航、刷新、Start/reset 都不能解除；场景批准只在当前 document 内存中有效。
+同一标签页在导航、刷新、重新开始或重置后仍保留限制；场景批准只在当前 document 内存中有效。
 结束后关闭标签页，保留未决 journal。不复制 profile，不启用另一运行路径。
 
 readonly 停留医生页；选择 readonly，点击「运行并人工确认」，人工 ready 后有限查询并返回安全摘要。
@@ -85,10 +85,10 @@ prepare/submit 由人工核对医生和排班，**在同一标签页**打开其�
    Chrome 138+ 在 Tampermonkey「详情」启用「允许用户脚本」；旧版依照官方说明使用 Developer mode。
 2. 已有本脚本时编辑原脚本，完整替换为当前工作区
    [userscript](../userscripts/91160-doctor-page-poller.user.js) 后保存，不新建副本或删除重装，保留已有设置和未决 journal。
-   没有原脚本时才新建。若旧脚本正在运行，先在原页面 Stop 并启用 canary 限制，再更新。
+   没有原脚本时才新建。若旧脚本正在运行，先在原页面点击「停止」并启用 canary 限制，再更新。
    可在面板标题下方核对已安装版本，与脚本头部的 `@version` 对照。
-3. 手动登录、完成 CAPTCHA，停留目标医生页。面板 Settings →「筛选时间」关闭 Auto Start；
-   Appointment From 填明确验证日期，Submit mode 选择 Manual confirm，点击 Save Settings。
+3. 手动登录、完成 CAPTCHA，停留目标医生页。在「设置」的「排班与时间」中关闭「打开页面时启动」，填写明确的「排班起始日期」。
+   在「提交设置」中选择「人工确认」，点击「保存设置」。
    readonly 无需填写就诊人、卡号、病情或地址。关闭其它预约运行；Python 路径与 userscript 顺序验证。
    验证期间保持该页可见；页面隐藏会触发安全停止。
 4. 展开「本机人工 canary」，点击「启用 canary 限制」，选 readonly，再点击「运行并人工确认」。

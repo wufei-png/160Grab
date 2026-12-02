@@ -1,7 +1,7 @@
-"""Global local submission journal. No raw account/member/booking data is stored.
+"""The submission journal stores opaque references and durable outcomes.
 
-This is an atomic durable store, not a cross-process lock (S05 owns that gate).
-Unresolved records are never expired or removed by diagnostic retention.
+The runner's OS-user lock serializes writers. Unresolved records survive
+diagnostic cleanup so a later run can require manual verification.
 """
 
 import hashlib

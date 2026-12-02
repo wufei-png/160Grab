@@ -51,6 +51,27 @@ async def test_settings_edits_preserve_unrestricted_or_explicit_hours(chromium_p
     assert await panel.locator("[data-hour-row]").count() == 0
 
 
+async def test_pending_verification_preserves_settings_feedback(chromium_page):
+    page = chromium_page
+    panel = await open_panel(page)
+    await page.evaluate(f"{HOOKS}.beginAttempt(['SYN_PENDING'])")
+    await panel.locator('[data-action="settings"]').click()
+    zone = panel.locator('[data-setting="schedule.timezone"]')
+    save = panel.locator("[data-save-settings]")
+    message = panel.locator("[data-panel-summary-message]")
+    await zone.fill("Synthetic/Invalid")
+    await save.click()
+    assert "设置未保存" in await message.inner_text()
+    assert await zone.input_value() == "Synthetic/Invalid"
+    await zone.fill("Asia/Shanghai")
+    await save.click()
+    assert await message.inner_text() == "设置已保存。"
+    await panel.locator('[data-action="main"]').click()
+    assert "待核对" in await message.inner_text()
+    assert await panel.locator('[data-action="start"]').is_disabled()
+    assert await page.evaluate(f"{HOOKS}.readJournal().audit") == []
+
+
 @pytest.mark.parametrize("width", [360, 1100])
 async def test_primary_actions_fit_and_view_changes_preserve_edits(
     chromium_page, width

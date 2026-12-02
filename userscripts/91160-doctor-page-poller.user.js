@@ -419,7 +419,7 @@
     "Session recovery disabled; manual login required.": "登录已中断，请手动登录后重新开始。",
     "Settings reset to defaults.": "已恢复默认设置。",
     "Settings saved.": "设置已保存。",
-    "Settings validation failed.": "设置未保存，请检查日期、时区和时间范围。",
+    "Settings validation failed.": "设置未保存，请检查时间设置和扩展存储。",
     "Started.": "已开始值守。",
     "Automatic operation paused; leader unavailable. Continue manually.": "已暂停，请核对其他标签页的运行状态。",
     "Stopped.": "已停止值守。",
@@ -1082,8 +1082,9 @@
         "grab160-status-warn",
         "grab160-status-success",
       );
-      message.classList.add(state.outcome === "OUTCOME_UNKNOWN" ? "grab160-status-warn" : statusClassName(summary));
-      if (state.outcome === "OUTCOME_UNKNOWN") {
+      const showPending = state.outcome === "OUTCOME_UNKNOWN" && (state.activeView !== "settings" || !summary);
+      message.classList.add(showPending ? "grab160-status-warn" : statusClassName(summary));
+      if (showPending) {
         message.textContent = PANEL_MESSAGES["Submission outcome unknown; verify original site records."];
       } else if (!hasExtensionStorage()) {
         message.textContent = "仅供查看";
@@ -3467,6 +3468,7 @@
           <div class="grab160-watch-card"><span>登录中断次数</span><strong data-panel-recovery-attempts></strong></div>
         </div>
       </div>` : ""}
+      ${view === "settings" ? renderSettingsView(settings) : ""}
       <div class="grab160-summary" role="status">
         <span class="grab160-status" data-panel-summary-message></span>
         <span class="grab160-muted" data-panel-summary-detail></span>
@@ -3480,7 +3482,6 @@
           <button type="button" data-action="resolve-not-booked">核对：未预约</button>
         </div>
       </section>` : ""}
-      ${view === "settings" ? renderSettingsView(settings) : ""}
       ${view === "logs" ? renderLogsView(state, settings) : ""}
       ${extensionAvailable ? `<details class="grab160-section"><summary>运行维护</summary>
         <div class="grab160-section-body"><div class="grab160-buttons">
