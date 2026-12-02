@@ -79,7 +79,8 @@ def build_zip(source_dir: Path, zip_path: Path) -> Path:
 
 
 def write_sha256(target: Path) -> Path:
-    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    with target.open("rb") as archive:
+        digest = hashlib.file_digest(archive, "sha256").hexdigest()
     checksum_path = target.with_suffix(target.suffix + ".sha256")
     checksum_path.write_text(f"{digest}  {target.name}\n", encoding="utf-8")
     return checksum_path

@@ -20,12 +20,12 @@ case "$ARCH" in
     ;;
 esac
 
-uv sync --extra dev
+uv sync --locked --extra dev
 rm -rf "$BROWSER_STAGING_DIR"
-PLAYWRIGHT_BROWSERS_PATH="$BROWSER_STAGING_DIR" uv run playwright install chromium
-uv run python packaging/playwright_browsers.py clear-package-local
-uv run pyinstaller --noconfirm --clean packaging/160grab.spec
-uv run python packaging/playwright_browsers.py sync-into-bundle \
+PLAYWRIGHT_BROWSERS_PATH="$BROWSER_STAGING_DIR" uv run --locked playwright install chromium
+uv run --locked python packaging/playwright_browsers.py clear-package-local
+uv run --locked pyinstaller --noconfirm --clean packaging/160grab.spec
+uv run --locked python packaging/playwright_browsers.py sync-into-bundle \
   --source "$BROWSER_STAGING_DIR" \
   --bundle-root "$ROOT_DIR/dist/160Grab/_internal"
-uv run python packaging/build_release.py --platform macos --arch "$RELEASE_ARCH"
+uv run --locked python packaging/build_release.py --platform macos --arch "$RELEASE_ARCH"
