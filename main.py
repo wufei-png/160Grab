@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TextIO
 
 from pydantic import ValidationError
+from ruamel.yaml.error import YAMLError
 
 from grab.browser.page_api import BrowserPageApi
 from grab.browser.playwright_client import PlaywrightClient
@@ -95,16 +96,17 @@ def emit_console_message(
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="160Grab CLI")
     parser.add_argument("config_path", nargs="?")
-    parser.add_argument("--pending-attempts", action="store_true")
-    parser.add_argument("--resolve-attempt", metavar="ATTEMPT_ID")
+    operations = parser.add_mutually_exclusive_group()
+    operations.add_argument("--pending-attempts", action="store_true")
+    operations.add_argument("--resolve-attempt", metavar="ATTEMPT_ID")
     parser.add_argument("--resolution", choices=["booked", "not-booked"])
-    parser.add_argument("--revoke-consent", action="store_true")
-    parser.add_argument(
+    operations.add_argument("--revoke-consent", action="store_true")
+    operations.add_argument(
         "--check",
         action="store_true",
         help="Print a private-value-free startup diagnostic report without launching a browser.",
     )
-    parser.add_argument(
+    operations.add_argument(
         "--create-profile",
         action="store_true",
         help="Create a new persistent browser profile and open it for warm-up.",
@@ -113,12 +115,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--profile-name",
         help="Explicit profile name for --create-profile.",
     )
-    parser.add_argument(
+    operations.add_argument(
         "--smoke-browser",
         action="store_true",
         help=argparse.SUPPRESS,
     )
-    parser.add_argument(
+    operations.add_argument(
         "--cleanup-data",
         action="store_true",
         help="Clean expired application logs/debug output without launching a browser.",
@@ -129,27 +131,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Preview cleanup counts without deleting files.",
     )
     args = parser.parse_args(argv)
-    if args.check and any(
-        (
-            args.pending_attempts,
-            args.resolve_attempt,
-            args.resolution,
-            args.revoke_consent,
-            args.create_profile,
-            args.profile_name,
-            args.smoke_browser,
-            args.cleanup_data,
-            args.dry_run,
-        )
-    ):
-        parser.error("--check cannot be combined with other operations")
-    if bool(args.resolve_attempt) != bool(args.resolution):
+    if args.resolve_attempt is not None and not args.resolve_attempt.strip():
+        parser.error("--resolve-attempt requires a non-empty attempt ID")
+    if (args.resolve_attempt is None) != (args.resolution is None):
         parser.error("--resolve-attempt and --resolution are required together")
     if args.dry_run and not args.cleanup_data:
         parser.error("--dry-run requires --cleanup-data")
-    if args.cleanup_data and (args.create_profile or args.smoke_browser):
-        parser.error("--cleanup-data cannot launch a browser")
-    if args.profile_name and not args.create_profile:
+    if args.profile_name is not None and not args.create_profile:
         parser.error("--profile-name can only be used together with --create-profile")
     return args
 
@@ -212,8 +200,11 @@ async def main(argv: list[str] | None = None) -> None:
         report = await diagnostic_report(config_path)
         emit_console_message(json.dumps(report, ensure_ascii=False))
         raise SystemExit(2 if report["status"] == "blocked" else 0)
+    if args.dry_run:
+        run_cleanup(args)
+        raise SystemExit(0)
     try:
-        await _exclusive_main(argv)
+        await _exclusive_main(args)
     except BrowserLaunchError:
         emit_console_message("所选浏览器启动失败，请检查 browser.channel 及本机安装。")
         raise SystemExit(1) from None
@@ -222,9 +213,40 @@ async def main(argv: list[str] | None = None) -> None:
         raise SystemExit(2) from None
 
 
+def load_cli_config(path: Path) -> GrabConfig:
+    try:
+        return load_config(path)
+    except (OSError, UnicodeError, ValidationError, YAMLError):
+        # YAML and validation exceptions can include private input values.
+        logger.error("Invalid configuration; check the configured fields and types.")
+        raise SystemExit(1) from None
+
+
+def run_cleanup(args: argparse.Namespace) -> None:
+    config_path, _ = resolve_config_path(args)
+    config = load_cli_config(config_path)
+    roots = [(config.logging.jsonl_dir, "logs")]
+    debug_dir = _optional_path_env("GRAB_DEBUG_DIR")
+    if debug_dir is not None:
+        roots.append((debug_dir, "debug"))
+    for root, kind in roots:
+        try:
+            result = cleanup_outputs(
+                root,
+                kind=kind,
+                dry_run=args.dry_run,
+                protected_paths=(config.browser.profiles_root_dir,),
+            )
+        except OSError:
+            logger.error("Run failed")
+            raise SystemExit(1) from None
+        emit_console_message(
+            f"{kind}: eligible={result['eligible']}, deleted={result['deleted']}, skipped={result['skipped']}, dry_run={args.dry_run}"
+        )
+
+
 @exclusive_operation
-async def _exclusive_main(argv: list[str] | None = None) -> None:
-    args = parse_args(argv)
+async def _exclusive_main(args: argparse.Namespace) -> None:
     debug_dir = _optional_path_env("GRAB_DEBUG_DIR")
     logger.info("160Grab started.")
     if args.smoke_browser:
@@ -252,36 +274,16 @@ async def _exclusive_main(argv: list[str] | None = None) -> None:
             raise SystemExit(3) from None
         raise SystemExit(0)
 
+    if args.cleanup_data:
+        run_cleanup(args)
+        raise SystemExit(0)
+
     config_path, config_path_explicit = resolve_config_path(args)
     if is_frozen_app() and not config_path_explicit:
         if ensure_frozen_default_config(config_path):
             raise SystemExit(0)
 
-    try:
-        config = load_config(config_path)
-    except ValidationError:
-        # Pydantic's default error rendering includes rejected input values.
-        logger.error("Invalid configuration; check the configured fields and types.")
-        raise SystemExit(1) from None
-    if args.cleanup_data:
-        roots = [(config.logging.jsonl_dir, "logs")]
-        if debug_dir is not None:
-            roots.append((debug_dir, "debug"))
-        for root, kind in roots:
-            try:
-                result = cleanup_outputs(
-                    root,
-                    kind=kind,
-                    dry_run=args.dry_run,
-                    protected_paths=(config.browser.profiles_root_dir,),
-                )
-            except OSError:
-                logger.error("Run failed")
-                raise SystemExit(1) from None
-            emit_console_message(
-                f"{kind}: eligible={result['eligible']}, deleted={result['deleted']}, skipped={result['skipped']}, dry_run={args.dry_run}"
-            )
-        raise SystemExit(0)
+    config = load_cli_config(config_path)
     headless = False
     if args.create_profile:
         await run_create_profile_flow(

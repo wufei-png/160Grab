@@ -219,17 +219,42 @@ async def test_cleanup_cli_dry_run_never_launches_or_resolves_profile(
         await main_module.main([str(config), "--cleanup-data", "--dry-run"])
     assert result.value.code == 0
     assert old.exists()
+    assert not (tmp_path / "synthetic-leader").exists()
     assert "deleted=0" in capsys.readouterr().out
 
 
-def test_cleanup_flags_cannot_be_combined_with_browser_actions():
-    for args in (
+@pytest.mark.parametrize(
+    "args",
+    [
         ["--dry-run"],
         ["--cleanup-data", "--create-profile"],
         ["--cleanup-data", "--smoke-browser"],
-    ):
-        with pytest.raises(SystemExit):
-            parse_args(args)
+        ["--cleanup-data", "--dry-run", "--revoke-consent"],
+        ["--pending-attempts", "--smoke-browser"],
+        ["--revoke-consent", "--create-profile"],
+        ["--resolve-attempt", ""],
+        ["--resolve-attempt", "", "--resolution", "booked"],
+    ],
+)
+async def test_invalid_operations_stop_before_dispatch(args, monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("Invalid operation reached dispatch")
+
+    monkeypatch.setattr(main_module, "_exclusive_main", unexpected)
+    with pytest.raises(SystemExit) as exc:
+        await main_module.main(args)
+    assert exc.value.code == 2
+
+
+async def test_frozen_cleanup_preview_does_not_bootstrap_missing_config(
+    tmp_path, monkeypatch
+):
+    monkeypatch.setattr(main_module, "is_frozen_app", lambda: True)
+    monkeypatch.setattr(main_module, "get_executable_dir", lambda _executable: tmp_path)
+    with pytest.raises(SystemExit) as exc:
+        await main_module.main(["--cleanup-data", "--dry-run"])
+    assert exc.value.code == 1
+    assert list(tmp_path.iterdir()) == []
 
 
 @pytest.mark.parametrize(
