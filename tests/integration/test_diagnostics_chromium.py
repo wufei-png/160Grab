@@ -179,5 +179,8 @@ async def test_panel_recovers_saved_offscreen_position_and_window_resize(
     assert await page.evaluate(within_viewport)
     await page.set_viewport_size({"width": 360, "height": 500})
     await page.wait_for_function(within_viewport, timeout=2000)
+    assert await page.locator("[data-diagnostics]").is_visible()
+    await page.get_by_role("button", name="自检", exact=True).click()
+    assert await page.locator("[data-diagnostics]").is_hidden()
     await page.get_by_role("button", name="自检", exact=True).click()
     assert await page.locator("[data-diagnostics]").is_visible()

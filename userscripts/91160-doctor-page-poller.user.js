@@ -383,62 +383,67 @@
 
   const LOG_SCHEMA = 1;
   // Registered fixed workflow messages only; runtime text is never registered.
-  const SAFE_LOG_MESSAGES = new Set([
-    "Address selection failed.",
-    "Booking form did not become ready before submit.",
-    "Booking form preparation failed; manual action required.",
-    "Booking form prepared; waiting for manual submit.",
-    "Booking form invalid.",
-    "Booking settings changed; press Start to review the updated scenario.",
-    "Booking page hit rate limiting.",
-    "Booking submit failed.",
-    "Booking page loaded while runner is stopped.",
-    "Booking submit failed; staying on page.",
-    "Booking succeeded.",
-    "Cannot return to doctor page; target is incomplete.",
-    "Controller is already active; not starting another loop.",
-    "Could not find a submit control on the booking page.",
-    "Diagnostic event.",
-    "Doctor target resolution failed.",
-    "Login expired; manual login required.",
-    "Matched slot; opening booking page.",
-    "Member selection failed.",
-    "No bookable matching slot yet.",
-    "Page fetch schedule request failed.",
-    "Page jQuery schedule request failed; trying fetch.",
-    "Ready. Press Start to poll this doctor page.",
-    "Redirecting to canonical doctor page.",
-    "Schedule date fill failed.",
-    "Schedule polling hit rate limiting.",
-    "Schedule polling request failed.",
-    "Session requires manual inspection.",
-    "Read-only retry budget exhausted; continue manually.",
-    "Selected member blocked before submit.",
-    "Selected member cannot submit booking.",
-    "Session looks expired. Refreshing doctor page before retrying.",
-    "Session recovery disabled; manual login required.",
-    "Settings reset to defaults.",
-    "Settings saved.",
-    "Settings validation failed.",
-    "Started.",
-    "Automatic operation paused; leader unavailable. Continue manually.",
-    "Stopped.",
-    "Submit attempts exhausted; manual action required.",
-    "Submitted booking form.",
-    "Submitted booking form; runner paused to avoid duplicate submit.",
-    "Submission outcome unknown; verify original site records.",
-    "This userscript only supports 91160 doctor detail and ystep1 pages.",
-    "Triggered booking follow-up action.",
-    "Unsupported booking page URL.",
-    "Userscript failed; manual action required.",
-    "Waited for booking page initialization before submit.",
-    "Waiting for booking page initialization before submit.",
-    "Waiting for configured start time.",
-    "Scheduled start missed; manual confirmation required.",
-    "Saved settings require manual correction.",
-  ]);
+  const PANEL_MESSAGES = {
+    "Address selection failed.": "地址选择失败，请检查预约页。",
+    "Booking form did not become ready before submit.": "表单尚未准备好，请检查预约页。",
+    "Booking form preparation failed; manual action required.": "表单准备失败，请人工检查。",
+    "Booking form prepared; waiting for manual submit.": "表单已就绪，请在预约页人工提交。",
+    "Booking form invalid.": "预约表单不符合要求，请人工检查。",
+    "Booking settings changed; press Start to review the updated scenario.": "预约设置已变更，核对后可重新开始。",
+    "Booking page hit rate limiting.": "预约页访问受限，正在冷却。",
+    "Booking submit failed.": "预约提交失败，请核对原站记录。",
+    "Booking page loaded while runner is stopped.": "预约页已打开，值守已停止。",
+    "Booking submit failed; staying on page.": "提交失败，已停在预约页。",
+    "Booking succeeded.": "预约已确认。",
+    "Cannot return to doctor page; target is incomplete.": "医生信息不完整，无法返回医生页。",
+    "Controller is already active; not starting another loop.": "值守已在运行。",
+    "Could not find a submit control on the booking page.": "未找到预约页的提交按钮。",
+    "Diagnostic event.": "已记录诊断事件。",
+    "Doctor target resolution failed.": "无法识别医生，请检查当前页面。",
+    "Login expired; manual login required.": "登录已过期，请手动登录后重新开始。",
+    "Matched slot; opening booking page.": "已找到匹配号源，正在打开预约页。",
+    "Member selection failed.": "无法确定就诊人，请检查设置。",
+    "No bookable matching slot yet.": "暂无符合条件的可预约号源。",
+    "Page fetch schedule request failed.": "排班查询失败。",
+    "Page jQuery schedule request failed; trying fetch.": "排班查询失败，正在切换读取方式。",
+    "Ready. Press Start to poll this doctor page.": "准备就绪，可开始查询。",
+    "Redirecting to canonical doctor page.": "正在打开对应的医生详情页。",
+    "Schedule date fill failed.": "预约日期填写失败。",
+    "Schedule polling hit rate limiting.": "排班查询受限，正在冷却。",
+    "Schedule polling request failed.": "排班查询失败。",
+    "Session requires manual inspection.": "请人工核对登录状态。",
+    "Read-only retry budget exhausted; continue manually.": "只读查询已达重试上限，请人工检查。",
+    "Selected member blocked before submit.": "当前就诊人暂时无法提交。",
+    "Selected member cannot submit booking.": "当前就诊人无法提交预约。",
+    "Session looks expired. Refreshing doctor page before retrying.": "登录状态有变，请检查医生页。",
+    "Session recovery disabled; manual login required.": "登录已中断，请手动登录后重新开始。",
+    "Settings reset to defaults.": "已恢复默认设置。",
+    "Settings saved.": "设置已保存。",
+    "Settings validation failed.": "设置未保存，请检查日期、时区和时间范围。",
+    "Started.": "已开始值守。",
+    "Automatic operation paused; leader unavailable. Continue manually.": "已暂停，请核对其他标签页的运行状态。",
+    "Stopped.": "已停止值守。",
+    "Submit attempts exhausted; manual action required.": "已达尝试上限，请人工检查。",
+    "Submitted booking form.": "已点击提交，请核对原站记录。",
+    "Submitted booking form; runner paused to avoid duplicate submit.": "已点击提交并暂停，请核对原站记录。",
+    "Submission outcome unknown; verify original site records.": "提交结果待核对，请查看原站预约记录。",
+    "This userscript only supports 91160 doctor detail and ystep1 pages.": "请在医生详情页或预约页使用脚本。",
+    "Triggered booking follow-up action.": "已执行预约后续操作。",
+    "Unsupported booking page URL.": "无法识别预约页地址。",
+    "Userscript failed; manual action required.": "脚本已停止，请人工检查。",
+    "Waited for booking page initialization before submit.": "预约页已完成初始化等待。",
+    "Waiting for booking page initialization before submit.": "正在等待预约页初始化。",
+    "Waiting for configured start time.": "正在等待设定的启动时间。",
+    "Scheduled start missed; manual confirmation required.": "已错过计划启动时间，请人工确认。",
+    "Saved settings require manual correction.": "已保存的设置需要修正。",
+  };
   const SAFE_DETAIL_COUNTS = new Set(["attempt", "pollAttempt", "delayMs", "slotCount", "count", "status"]);
   const SAFE_DETAIL_FLAGS = new Set(["ready", "success", "ticketPresent", "randstrPresent"]);
+
+  function safeLogMessage(message) {
+    return typeof message === "string" && Object.hasOwn(PANEL_MESSAGES, message)
+      ? message : "Diagnostic event.";
+  }
 
   function safeLogDetail(detail) {
     if (!isPlainObject(detail)) return "";
@@ -456,7 +461,7 @@
     if (!Number.isFinite(ts) || ts < Date.now() - 7 * 86400000 || ts > Date.now()) return null;
     let detail = {};
     try { detail = JSON.parse(entry.detail); } catch (_error) { /* discard */ }
-    return { schema: LOG_SCHEMA, ts: new Date(ts).toISOString(), level: LOG_LEVELS.includes(entry.level) ? entry.level : "info", message: SAFE_LOG_MESSAGES.has(entry.message) ? entry.message : "Diagnostic event.", detail: safeLogDetail(detail) };
+    return { schema: LOG_SCHEMA, ts: new Date(ts).toISOString(), level: LOG_LEVELS.includes(entry.level) ? entry.level : "info", message: safeLogMessage(entry.message), detail: safeLogDetail(detail) };
   }
 
   function hasExtensionStorage() {
@@ -939,7 +944,7 @@
       schema: LOG_SCHEMA,
       ts: new Date().toISOString(),
       level: LOG_LEVELS.includes(level) ? level : "info",
-      message: SAFE_LOG_MESSAGES.has(message) ? message : "Diagnostic event.",
+      message: safeLogMessage(message),
       detail: safeLogDetail(detail),
     };
     if (shouldLog(entry.level, settings)) {
@@ -1019,31 +1024,31 @@
   function panelDoctorText(state = readState()) {
     const target = state.lastTarget ?? parseDoctorPageUrl(location.href) ?? {};
     if (isResolvedTarget(target)) {
-      return "resolved";
+      return "已识别";
     }
     if (isCompleteTarget(target) || target.doctorId) {
-      return "detected";
+      return "待补全";
     }
-    return "unresolved";
+    return "待识别";
   }
 
-  function updatePanelStatus() {
-    const panel = document.getElementById(PANEL_ID);
-    const body = panel?.querySelector(".grab160-body");
-    if (!body) {
-      return false;
-    }
-    const state = readState();
-    const settings = readSettings();
+  const OUTCOME_LABELS = {
+    DISCOVERED: "尚未提交",
+    PREPARED: "表单就绪",
+    AWAITING_MANUAL_CONFIRMATION: "等待人工",
+    SUBMITTING: "提交中",
+    CONFIRMED_SUCCESS: "已预约",
+    CONFIRMED_NO_EFFECT: "未预约",
+    OUTCOME_UNKNOWN: "待核对",
+  };
+
+  function updatePanelStatus(body, state, settings) {
     const summary = state.summary;
     const phase = panelPhase(state, summary);
     const phaseLabel = body.querySelector("[data-panel-phase-label]");
     if (phaseLabel) {
       phaseLabel.textContent = panelPhaseLabel(phase);
     }
-    body.querySelectorAll("[data-panel-stage]").forEach((stage) => {
-      stage.classList.toggle("grab160-stage-active", stage.dataset.panelStage === phase);
-    });
     const message = body.querySelector("[data-panel-summary-message]");
     if (message) {
       message.classList.remove(
@@ -1051,29 +1056,37 @@
         "grab160-status-warn",
         "grab160-status-success",
       );
-      message.classList.add(statusClassName(summary));
-      message.textContent = summary?.message ?? "Ready";
+      message.classList.add(state.outcome === "OUTCOME_UNKNOWN" ? "grab160-status-warn" : statusClassName(summary));
+      if (state.outcome === "OUTCOME_UNKNOWN") {
+        message.textContent = PANEL_MESSAGES["Submission outcome unknown; verify original site records."];
+      } else if (!hasExtensionStorage()) {
+        message.textContent = "仅供查看";
+      } else {
+        message.textContent = PANEL_MESSAGES[summary?.message] ??
+          (settings.runtime.startBlocked ? PANEL_MESSAGES["Saved settings require manual correction."] : "准备就绪");
+      }
     }
     const detail = body.querySelector("[data-panel-summary-detail]");
     if (detail) {
-      detail.textContent = formatPanelDetail(summary?.detail);
+      detail.textContent = summary?.detail === "{}" ? "" : formatPanelDetail(summary?.detail);
     }
     const running = body.querySelector("[data-panel-running]");
     if (running) {
-      running.textContent = state.outcome ?? "DISCOVERED";
+      running.textContent = Object.hasOwn(OUTCOME_LABELS, state.outcome) ? OUTCOME_LABELS[state.outcome] : "待确认";
     }
     const autoSubmit = body.querySelector("[data-panel-auto-submit]");
     if (autoSubmit) {
-      autoSubmit.textContent = settings.booking.autoSubmit ? "ON" : "off";
+      autoSubmit.textContent = settings.booking.autoSubmit ? "授权后提交" : "人工提交";
       autoSubmit.classList.toggle("grab160-danger-text", settings.booking.autoSubmit);
     }
     const attempts = body.querySelector("[data-panel-attempts]");
     if (attempts) {
-      attempts.textContent = String(state.pollAttempt);
+      attempts.textContent = Number.isSafeInteger(state.pollAttempt) ? String(state.pollAttempt) : "—";
     }
     const recoveryAttempts = body.querySelector("[data-panel-recovery-attempts]");
     if (recoveryAttempts) {
-      recoveryAttempts.textContent = `${state.sessionRecoveryAttempts}/${settings.session.recoveryMaxAttempts}`;
+      recoveryAttempts.textContent = Number.isSafeInteger(state.sessionRecoveryAttempts)
+        ? `${state.sessionRecoveryAttempts} / ${settings.session.recoveryMaxAttempts}` : "—";
     }
     const target = body.querySelector("[data-panel-target]");
     if (target) {
@@ -1081,9 +1094,8 @@
     }
     const startButton = body.querySelector('[data-action="start"]');
     if (startButton) {
-      startButton.textContent = state.running ? "Restart" : "Start";
+      startButton.textContent = state.running ? "重新开始" : "开始";
     }
-    return true;
   }
 
   function refreshPanel({ force = false } = {}) {
@@ -1094,7 +1106,7 @@
       state.activeView === "settings" &&
       panel?.querySelector("[data-settings-view]")
     ) {
-      updatePanelStatus();
+      updatePanelStatus(panel.querySelector(".grab160-body"), state, readSettings());
       return;
     }
     renderPanel();
@@ -2523,7 +2535,7 @@
   const DIAGNOSTIC_MESSAGES = {
     extension_storage_required: '请使用 Tampermonkey 打开脚本。当前仅可查看面板和自检。',
     web_locks_available: '浏览器互斥能力可用', web_locks_missing: '缺少 Web Locks，自动运行不可用',
-    settings_valid: '设置格式有效', settings_unavailable: '设置无效，请在 Settings 修正',
+    settings_valid: '设置格式有效', settings_unavailable: '设置无效，请在「设置」中修正',
     journal_valid: '本地提交记录有效，无待核对项', journal_not_initialized: '尚未初始化提交记录',
     pending_verification: '存在未核对的提交，请先检查原站预约记录', journal_unavailable: '提交记录不可用，请人工核对',
     target_resolved: '当前医生目标可解析', target_unresolved: '无法核实当前医生目标，请返回医生页或明确配置目标',
@@ -2816,12 +2828,12 @@
     panel = document.createElement("div");
     panel.id = PANEL_ID;
     panel.innerHTML = `
-      <div class="grab160-title">
+      <div class="grab160-title" title="拖动标题可移动面板">
         <div>
           <div class="grab160-title-main">挂号值守</div>
           <div class="grab160-title-sub">160Grab v${SCRIPT_VERSION}</div>
         </div>
-        <span class="grab160-drag-hint">drag</span>
+        <span class="grab160-grip" aria-hidden="true"></span>
       </div>
       <div class="grab160-body"></div>
     `;
@@ -2864,6 +2876,7 @@
         gap: 12px;
         padding: 2px 2px 12px;
         user-select: none;
+        touch-action: none;
       }
       #${PANEL_ID} .grab160-title-main {
         color: #f5fffc;
@@ -2878,15 +2891,10 @@
         font-size: 11px;
         font-weight: 600;
       }
-      #${PANEL_ID} .grab160-drag-hint {
-        border: 1px solid rgba(188, 224, 217, 0.12);
-        border-radius: 999px;
-        padding: 3px 8px;
-        color: #8ea7a5;
-        font-size: 10px;
-        font-weight: 700;
-        letter-spacing: .08em;
-        text-transform: uppercase;
+      #${PANEL_ID} .grab160-grip {
+        width: 18px;
+        height: 12px;
+        background: radial-gradient(circle, #8ea7a5 1.3px, transparent 1.6px) 0 0 / 6px 6px;
       }
       #${PANEL_ID} .grab160-body {
         display: flex;
@@ -2949,6 +2957,7 @@
       #${PANEL_ID} input,
       #${PANEL_ID} select {
         width: 100%;
+        min-width: 0;
         min-height: 40px;
         border: 1px solid rgba(188, 224, 217, 0.16);
         border-radius: 7px;
@@ -2958,7 +2967,7 @@
         box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
       }
       #${PANEL_ID} input::placeholder {
-        color: #6f8583;
+        color: #9ab3b0;
       }
       #${PANEL_ID} input[type="checkbox"] {
         width: 16px;
@@ -2998,7 +3007,7 @@
       }
       #${PANEL_ID} .grab160-actionbar {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
+        grid-template-columns: 3fr 2fr;
         gap: 8px;
       }
       #${PANEL_ID} .grab160-actionbar button {
@@ -3011,31 +3020,35 @@
         background: #13242b;
         padding: 11px;
       }
-      #${PANEL_ID} .grab160-stage-rail {
+      #${PANEL_ID} .grab160-nav {
         display: grid;
-        grid-template-columns: repeat(6, minmax(0, 1fr));
-        gap: 5px;
-        margin-bottom: 10px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #30454a;
       }
-      #${PANEL_ID} .grab160-stage {
-        min-width: 0;
-        border-radius: 999px;
-        padding: 4px 5px;
-        background: rgba(188, 224, 217, 0.06);
-        color: #78918e;
-        font-size: 10px;
-        font-weight: 700;
-        text-align: center;
-        white-space: nowrap;
+      #${PANEL_ID} .grab160-nav button {
+        min-height: 36px;
+        background: transparent;
+        border-color: transparent;
+        color: #b3c9c5;
       }
-      #${PANEL_ID} .grab160-stage-active {
-        background: rgba(79, 209, 189, 0.18);
+      #${PANEL_ID} .grab160-nav button:is([aria-current="page"], [aria-expanded="true"]) {
+        background: #1e393e;
         color: #9af2de;
-        box-shadow: 0 0 0 1px rgba(79, 209, 189, 0.28) inset;
+      }
+      #${PANEL_ID} button:disabled {
+        opacity: .5;
+        cursor: default;
+      }
+      #${PANEL_ID} [data-diagnostics]:not([hidden]) {
+        white-space: pre-line;
+        border-left: 2px solid #69cbbb;
+        padding-left: 10px;
       }
       #${PANEL_ID} .grab160-watch-grid {
         display: grid;
-        grid-template-columns: 1.15fr .85fr .85fr;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 8px;
       }
       #${PANEL_ID} .grab160-watch-card {
@@ -3056,18 +3069,19 @@
         display: block;
         margin-top: 2px;
         color: #f5fffc;
-        font-size: 18px;
+        font-size: 16px;
+        overflow-wrap: anywhere;
         font-variant-numeric: tabular-nums;
         line-height: 1.2;
       }
       #${PANEL_ID} .grab160-watch-card-primary strong {
         color: #9af2de;
-        font-size: 22px;
+        font-size: 17px;
       }
       #${PANEL_ID} .grab160-summary {
-        margin-top: 10px;
         display: grid;
         gap: 3px;
+        overflow-wrap: anywhere;
       }
       #${PANEL_ID} .grab160-muted { color: #8ea7a5; }
       #${PANEL_ID} .grab160-danger-text { color: #ffb4b4 !important; }
@@ -3091,7 +3105,7 @@
         background: rgba(188, 224, 217, 0.04);
         overflow: hidden;
       }
-      #${PANEL_ID} .grab160-section + .grab160-section {
+      #${PANEL_ID} [data-settings-view] > * + * {
         margin-top: 10px;
       }
       #${PANEL_ID} summary {
@@ -3130,6 +3144,7 @@
         padding: 0 11px 11px;
       }
       #${PANEL_ID} .grab160-field {
+        min-width: 0;
         display: grid;
         gap: 5px;
       }
@@ -3214,7 +3229,7 @@
       }
       #${PANEL_ID} .grab160-hour-row {
         display: grid;
-        grid-template-columns: 1fr 1fr auto;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
         gap: 8px;
         align-items: center;
       }
@@ -3231,6 +3246,7 @@
       }
       #${PANEL_ID} .grab160-log {
         white-space: pre-wrap;
+        overflow-wrap: anywhere;
         border: 1px solid rgba(188, 224, 217, 0.12);
         border-radius: 8px;
         background: #0d181d;
@@ -3244,8 +3260,9 @@
         #${PANEL_ID} {
           width: calc(100vw - 24px) !important;
         }
-        #${PANEL_ID} .grab160-actionbar,
-        #${PANEL_ID} .grab160-watch-grid,
+        #${PANEL_ID} .grab160-watch-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
         #${PANEL_ID} .grab160-grid,
         #${PANEL_ID} .grab160-grid-3 {
           grid-template-columns: 1fr;
@@ -3376,17 +3393,6 @@
     }</span>`;
   }
 
-  function renderStageRail(activePhase) {
-    return ["idle", "polling", "hit", "submit", "cooldown", "error"]
-      .map(
-        (phase) =>
-          `<span class="grab160-stage ${
-            phase === activePhase ? "grab160-stage-active" : ""
-          }" data-panel-stage="${phase}">${panelPhaseLabel(phase)}</span>`,
-      )
-      .join("");
-  }
-
   function renderField(label, helpText, inputHtml) {
     return `<label class="grab160-field">${renderLabelText(label, helpText)}${inputHtml}</label>`;
   }
@@ -3402,71 +3408,59 @@
     const body = panel.querySelector(".grab160-body");
     const state = readState();
     const settings = readSettings();
-    const summary = state.summary;
-    const phase = panelPhase(state, summary);
     const extensionAvailable = hasExtensionStorage();
-    const autoSubmitText = settings.booking.autoSubmit ? "ON" : "off";
     hidePanelTooltip();
+    const view = state.activeView;
     body.innerHTML = `
       ${extensionAvailable ? "" : `<div class="grab160-warning-box" role="status">${DIAGNOSTIC_MESSAGES.extension_storage_required}</div>`}
-      <div class="grab160-watch">
-        <div class="grab160-stage-rail">${renderStageRail(phase)}</div>
+      <div class="grab160-actionbar">
+        <button class="grab160-primary-button" type="button" data-action="start" ${extensionAvailable ? "" : "disabled"}>开始</button>
+        <button type="button" data-action="stop" ${extensionAvailable ? "" : "disabled"}>停止</button>
+      </div>
+      <nav class="grab160-nav" aria-label="值守面板">
+        ${[["main", "概览"], ["settings", "设置"], ["logs", "日志"]].map(([key, label]) =>
+          `<button type="button" data-action="${key}" ${view === key ? 'aria-current="page"' : ""}>${label}</button>`
+        ).join("")}
+        <button type="button" data-action="diagnostics" aria-expanded="false" aria-controls="${PANEL_ID}-diagnostics">自检</button>
+      </nav>
+      <div id="${PANEL_ID}-diagnostics" data-diagnostics hidden role="status"></div>
+      ${view === "main" ? `<div class="grab160-watch">
         <div class="grab160-watch-grid">
-          <div class="grab160-watch-card grab160-watch-card-primary">
-            <span>阶段</span>
-            <strong data-panel-phase-label>${panelPhaseLabel(phase)}</strong>
-          </div>
-          <div class="grab160-watch-card">
-            <span>医生目标</span>
-            <strong data-panel-target>${htmlEscape(panelDoctorText(state))}</strong>
-          </div>
-          <div class="grab160-watch-card">
-            <span>轮询次数</span>
-            <strong data-panel-attempts>${state.pollAttempt}</strong>
-          </div>
-          <div class="grab160-watch-card">
-            <span>提交状态</span>
-            <strong data-panel-running>${htmlEscape(state.outcome ?? "DISCOVERED")}</strong>
-          </div>
-          <div class="grab160-watch-card">
-            <span>自动提交</span>
-            <strong class="${settings.booking.autoSubmit ? "grab160-danger-text" : ""}" data-panel-auto-submit>${autoSubmitText}</strong>
-          </div>
-          <div class="grab160-watch-card">
-            <span>会话恢复</span>
-            <strong data-panel-recovery-attempts>${state.sessionRecoveryAttempts}/${settings.session.recoveryMaxAttempts}</strong>
-          </div>
+          <div class="grab160-watch-card grab160-watch-card-primary"><span>提交结果</span><strong data-panel-running></strong></div>
+          <div class="grab160-watch-card"><span>提交方式</span><strong data-panel-auto-submit></strong></div>
+          <div class="grab160-watch-card"><span>医生目标</span><strong data-panel-target></strong></div>
+          <div class="grab160-watch-card"><span>运行阶段</span><strong data-panel-phase-label></strong></div>
+          <div class="grab160-watch-card"><span>排班查询次数</span><strong data-panel-attempts></strong></div>
+          <div class="grab160-watch-card"><span>登录中断次数</span><strong data-panel-recovery-attempts></strong></div>
         </div>
-        <div class="grab160-summary">
-          <span class="grab160-status ${statusClassName(summary)}" data-panel-summary-message>${htmlEscape(summary?.message ?? "Ready")}</span>
-          <span class="grab160-muted" data-panel-summary-detail>${htmlEscape(formatPanelDetail(summary?.detail))}</span>
+      </div>` : ""}
+      <div class="grab160-summary" role="status">
+        <span class="grab160-status" data-panel-summary-message></span>
+        <span class="grab160-muted" data-panel-summary-detail></span>
+      </div>
+      ${view === "settings" ? renderSettingsView(settings) : ""}
+      ${view === "logs" ? renderLogsView(state, settings) : ""}
+      ${extensionAvailable ? `<details class="grab160-section"><summary>运行维护</summary>
+        <div class="grab160-section-body"><div class="grab160-buttons">
+          <button type="button" data-action="reset-state">重置运行状态</button>
+          <button class="grab160-danger-button" type="button" data-action="revoke-consent">撤销授权</button>
+          <button type="button" data-action="resolve-booked">核对：已预约</button>
+          <button type="button" data-action="resolve-not-booked">核对：未预约</button>
+        </div></div>
+      </details>
+      <details class="grab160-section"><summary>本机人工 canary</summary>
+        <div class="grab160-section-body">
+          <div>先保存就诊人、日期和时段。在医生页完成 readonly，再在同一标签页打开匹配的预约页。</div>
+          <button type="button" data-canary-arm>启用 canary 限制</button>
+          <label>验证层级<select data-canary-level><option value="readonly">readonly</option><option value="prepare">prepare</option><option value="submit">submit</option></select></label>
+          <label><input type="checkbox" data-canary-e2e> LIVE_E2E=1</label>
+          <label><input type="checkbox" data-canary-booking> LIVE_BOOKING=1</label>
+          <button type="button" data-canary-run>运行并人工确认</button>
+          <div>默认最多查询 3 次，限时 120 秒。没有号源时结果为 inconclusive。结束后关闭此标签页。</div>
         </div>
-      </div>
-      <div class="grab160-buttons grab160-actionbar">
-        <button class="grab160-primary-button" type="button" data-action="start" ${extensionAvailable ? "" : "disabled"}>${state.running ? "Restart" : "Start"}</button>
-        <button class="grab160-danger-button" type="button" data-action="stop" ${extensionAvailable ? "" : "disabled"}>Stop</button>
-        <button type="button" data-action="main">Overview</button>
-        <button type="button" data-action="settings">Settings</button>
-        <button type="button" data-action="logs">Logs</button>
-        <button type="button" data-action="diagnostics">自检</button>
-        ${extensionAvailable ? `<button type="button" data-action="reset-state">Reset State</button>
-        <button type="button" data-action="revoke-consent">撤销授权</button>
-        <button type="button" data-action="resolve-booked">核对：已预约</button>
-        <button type="button" data-action="resolve-not-booked">核对：未预约</button>` : ""}
-      </div>
-      <div data-diagnostics hidden role="status"></div>
-      ${extensionAvailable ? `<details><summary>本机人工 canary</summary>
-        <div>先保存日期/时段、就诊人及字段；在医生页运行 readonly，再于本标签手动打开匹配的预约页执行 prepare/submit。</div>
-        <button type="button" data-canary-arm>启用 canary 限制</button>
-        <select data-canary-level><option value="readonly">readonly</option><option value="prepare">prepare</option><option value="submit">submit</option></select>
-        <label><input type="checkbox" data-canary-e2e>LIVE_E2E=1</label>
-        <label><input type="checkbox" data-canary-booking>LIVE_BOOKING=1</label>
-        <button type="button" data-canary-run>运行并人工确认</button>
-        <div>默认最多 3 次查询、120 秒；无号源返回 inconclusive。限制跨刷新保留；结束后关闭此标签页。</div>
       </details>` : ""}
-      ${state.activeView === "settings" ? renderSettingsView(settings) : ""}
-      ${state.activeView === "logs" ? renderLogsView(state, settings) : ""}
     `;
+    updatePanelStatus(body, state, settings);
     body.querySelector('[data-canary-arm]')?.addEventListener("click", armCanary);
     body.querySelector('[data-canary-run]')?.addEventListener("click", () => { void runCanaryFromPanel(body).catch(() => globalThis.alert('Canary stopped; inspect original site manually.')); });
     body.querySelector('[data-action="revoke-consent"]')?.addEventListener("click", revokeConsent);
@@ -3479,12 +3473,13 @@
       .querySelector('[data-action="settings"]')
       ?.addEventListener("click", () => setActiveView("settings"));
     body.querySelector('[data-action="logs"]')?.addEventListener("click", () => setActiveView("logs"));
-    body.querySelector('[data-action="diagnostics"]')?.addEventListener('click', () => {
-      const report = diagnosticSnapshot();
+    body.querySelector('[data-action="diagnostics"]')?.addEventListener('click', (event) => {
       const output = body.querySelector('[data-diagnostics]');
-      output.hidden = false;
+      output.hidden = !output.hidden;
+      event.currentTarget.setAttribute('aria-expanded', String(!output.hidden));
+      if (output.hidden) return;
+      const report = diagnosticSnapshot();
       output.textContent = '本机自检（不发起网络请求）：\n' + report.checks.map(c => `${c.status === 'blocked' ? '需处理' : c.status === 'warning' ? '待验证' : '通过'}：${DIAGNOSTIC_MESSAGES[c.code]}`).join('\n');
-      output.style.whiteSpace = 'pre-line';
       fitPanelToViewport(panel);
     });
     body
@@ -3498,30 +3493,33 @@
     fitPanelToViewport(panel);
   }
 
+  function renderHourRow(range) {
+    const [start, end] = range.split("-");
+    return `<div class="grab160-hour-row" data-hour-row>
+      <input type="time" step="1800" aria-label="时段开始" value="${htmlEscape(start)}">
+      <input type="time" step="1800" aria-label="时段结束" value="${htmlEscape(end)}">
+      <button type="button" data-remove-hour>移除</button>
+    </div>`;
+  }
+
   function renderSettingsView(settings) {
     if (!hasExtensionStorage()) return "";
-    const hourRows =
-      settings.filters.hours.length > 0 ? settings.filters.hours : ["08:00-09:00"];
-    const dayLabels = {
-      am: "上午 am",
-      pm: "下午 pm",
-      em: "夜间 em",
-    };
+    const dayLabels = { am: "上午", pm: "下午", em: "夜间" };
     return `
       <div data-settings-view>
         <details class="grab160-section" open>
-          <summary><span>就诊人与地址</span><span class="grab160-field-note">预约页填表使用</span></summary>
+          <summary><span>就诊人与地址</span><span class="grab160-field-note">预约页填表</span></summary>
           <div class="grab160-section-body">
             <div class="grab160-grid">
               ${renderField(
-                "Member ID",
+                "就诊人 ID",
                 "指定就诊人 ID。为空时，如果预约页只有一个明确就诊人，脚本会自动选择；多个候选时需要填 ID 或标签。",
                 `<input data-setting="member.memberId" type="password" value="${htmlEscape(
                   settings.member.memberId ?? "",
                 )}">`,
               )}
               ${renderField(
-                "Member Label",
+                "就诊人显示名称",
                 "按就诊人显示文字精确匹配；多个候选时须填写 memberId。",
                 `<input data-setting="member.memberLabel" value="${htmlEscape(
                   settings.member.memberLabel ?? "",
@@ -3530,27 +3528,27 @@
             </div>
             ${renderCheck(
               "member.show",
-              "Show member ID",
+              "显示就诊人 ID",
               false,
-              "只临时显示上方 Member ID 明文，不会保存为配置。",
+              "临时显示上方就诊人 ID，重新打开设置时恢复隐藏。",
             )}
             <div class="grab160-grid grab160-grid-3">
               ${renderField(
-                "Province",
+                "省份",
                 "填写完整省份名称或地区 ID；已有值或成员资料与配置冲突时交人工。",
                 `<input data-setting="address.province" value="${htmlEscape(
                   settings.address.province ?? "",
                 )}">`,
               )}
               ${renderField(
-                "City",
+                "城市",
                 "填写完整城市名称或地区 ID；留空保留站点或成员资料已有值。",
                 `<input data-setting="address.city" value="${htmlEscape(
                   settings.address.city ?? "",
                 )}">`,
               )}
               ${renderField(
-                "Area",
+                "区县",
                 "填写完整区县名称或地区 ID；留空保留站点或成员资料已有值。",
                 `<input data-setting="address.area" value="${htmlEscape(
                   settings.address.area ?? "",
@@ -3558,7 +3556,7 @@
               )}
             </div>
             ${renderField(
-              "Address Detail",
+              "详细地址",
               "预约页要求填写详细地址时使用。若就诊人资料已有详细地址，会优先复用资料值。",
               `<input data-setting="address.detail" value="${htmlEscape(
                 settings.address.detail ?? "",
@@ -3568,36 +3566,36 @@
         </details>
 
         <details class="grab160-section" open>
-          <summary><span>筛选时间</span><span class="grab160-field-note">决定刷哪些号源</span></summary>
+          <summary><span>排班与时间</span><span class="grab160-field-note">日期与时段</span></summary>
           <div class="grab160-section-body">
             ${renderCheck(
               "runtime.autoStart",
-              "Auto Start",
+              "打开页面时启动",
               settings.runtime.autoStart,
               "加载或刷新页面时自动开始；本机人工 canary 前关闭。已有未决提交或 canary 限制仍会阻止自动开始。",
             )}
             <div class="grab160-grid">
               ${renderField(
-                "Start At",
+                "计划启动时间",
                 "按下方时区输入；为空立即开始。迟到超过宽限期需要人工确认。",
                 `<input data-setting="runtime.startAt" type="datetime-local" step="0.001" value="${htmlEscape(
                   startAtInputValue(settings.runtime.startAt, settings.schedule.timezone),
                 )}">`,
               )}
-              ${renderField("Timezone", "IANA 时区，如 Asia/Shanghai。查询默认日期也按此时区计算。",
+              ${renderField("时区", "IANA 时区，如 Asia/Shanghai。查询默认日期也按此时区计算。",
                 `<input data-setting="schedule.timezone" value="${htmlEscape(settings.schedule.timezone)}">`)}
-              ${renderField("Late Start Grace (seconds)", "迟到不超过此值仍开始；默认 30 秒。",
+              ${renderField("启动宽限（秒）", "迟到不超过此值仍开始；默认 30 秒。",
                 `<input data-setting="schedule.lateStartGraceSeconds" type="number" min="0" value="${settings.schedule.lateStartGraceSeconds}">`)}
               ${renderField(
-                "Appointment From",
-                "从哪一天开始查询号源，不是脚本启动时间；为空则从今天开始。",
+                "排班起始日期",
+                "从所选日期开始查询排班。留空时按设置的时区取当天。",
                 `<input data-setting="filters.startDate" type="date" value="${htmlEscape(
                   settings.filters.startDate ?? "",
                 )}">`,
               )}
             </div>
             <div class="grab160-field">
-              ${renderLabelText("Weekdays", "只提交选中星期的号源；全不选表示星期不限。")}
+              ${renderLabelText("星期", "只提交选中星期的号源；全不选表示星期不限。")}
               <div class="grab160-chip-row">${[1, 2, 3, 4, 5, 6, 7]
                 .map(
                   (day) =>
@@ -3608,7 +3606,7 @@
                 .join("")}</div>
             </div>
             <div class="grab160-field">
-              ${renderLabelText("Periods", "只提交选中时段的号源；全不选表示上午/下午/夜间不限。")}
+              ${renderLabelText("出诊时段", "可选上午、下午、夜间。留空时查询全部出诊时段。")}
               <div class="grab160-chip-row">${["am", "pm", "em"]
                 .map(
                   (day) =>
@@ -3620,49 +3618,34 @@
             </div>
             <div class="grab160-field">
               ${renderLabelText(
-                "Hours",
+                "具体时段",
                 "只提交落在这些具体时间范围内的号源，固定半小时粒度；为空表示具体时间不限。",
               )}
-              <div class="grab160-hour-list" data-hours>${hourRows
-                .map((range) => {
-                  const [start, end] = range.split("-");
-                  return `<div class="grab160-hour-row" data-hour-row><input type="time" step="1800" value="${htmlEscape(
-                    start,
-                  )}"><input type="time" step="1800" value="${htmlEscape(
-                    end,
-                  )}"><button type="button" data-remove-hour>Delete</button></div>`;
-                })
-                .join("")}</div>
-              <button type="button" data-add-hour>Add Time Range</button>
+              <div class="grab160-hour-list" data-hours>${settings.filters.hours.map(renderHourRow).join("")}</div>
+              <button type="button" data-add-hour>添加时段</button>
             </div>
           </div>
         </details>
 
         <details class="grab160-section" open>
-          <summary><span>自动提交</span><span class="grab160-field-note">提交前最后一道开关</span></summary>
+          <summary><span>提交设置</span><span class="grab160-field-note">方式与就诊资料</span></summary>
           <div class="grab160-section-body">
-            <div class="grab160-warning-box">Auto Submit 开启后，脚本会在预约页准备完成时点击最终提交按钮；首次 smoke 建议保持关闭。</div>
-            ${renderField("Submit mode", "自动模式仍须明确授权；人工模式只准备表单。", `<select data-setting="booking.submitMode"><option value="auto" ${settings.booking.submitMode === "auto" ? "selected" : ""}>Auto</option><option value="manual_confirm" ${settings.booking.submitMode === "manual_confirm" ? "selected" : ""}>Manual confirm</option></select>`)}
-            ${renderCheck(
-              "booking.autoReturnAfterSubmitFailure",
-              "Auto return after submit failure",
-              settings.booking.autoReturnAfterSubmitFailure,
-              "未知结果始终停下；此选项不能解除未决提交。",
-            )}
+            <div class="grab160-warning-box">自动模式须经你授权，才会点击一次最终提交。结果待核对时，请查看原站预约记录。</div>
+            ${renderField("提交方式", "自动模式仍须明确授权；人工模式只准备表单。", `<select data-setting="booking.submitMode"><option value="auto" ${settings.booking.submitMode === "auto" ? "selected" : ""}>授权后自动提交</option><option value="manual_confirm" ${settings.booking.submitMode === "manual_confirm" ? "selected" : ""}>人工确认</option></select>`)}
             ${renderField(
-              "Disease description",
+              "病情描述",
               "仅填写真实病情；为空时保留站点已有值，冲突或缺必填值交人工。",
               `<input data-setting="booking.diseaseDescription" value="${htmlEscape(
                 settings.booking.diseaseDescription ?? "",
               )}">`,
             )}
             ${renderField(
-              "Clinic card",
+              "就诊卡号",
               "仅使用真实就诊卡；留空等待站点查询，证件号不会被复制为卡号。",
               `<input data-setting="booking.clinicCard" type="password" value="${htmlEscape(settings.booking.clinicCard ?? "")}">`,
             )}
             ${renderField(
-              "Max pre-submit attempts",
+              "表单准备次数上限",
               "仅提交前准备重试，最多三次；进入提交边界后不再重试。",
               `<input data-setting="booking.maxPreSubmitAttempts" type="number" min="1" max="3" value="${settings.booking.maxPreSubmitAttempts}">`,
             )}
@@ -3670,7 +3653,7 @@
         </details>
 
         <details class="grab160-section">
-          <summary><span>Advanced</span><span class="grab160-field-note">节流、恢复、日志</span></summary>
+          <summary><span>高级设置</span><span class="grab160-field-note">等待、登录与日志</span></summary>
           <div class="grab160-section-body">
             <div class="grab160-grid">
               ${renderRangeInputs(
@@ -3678,14 +3661,14 @@
                 "pacing.pollMs",
                 settings.pacing.pollMs,
                 3000,
-                "两次查询排班之间的随机等待；越小越快，也越容易触发访问频繁。",
+                "两次排班查询之间的等待范围，最短为 3 秒。",
               )}
               ${renderRangeInputs(
                 "页面动作 ms",
                 "pacing.pageActionMs",
                 settings.pacing.pageActionMs,
                 0,
-                "打开预约页、选择表单、点击按钮前后的随机等待，模拟人工操作节奏。",
+                "页面操作之间的等待范围。",
               )}
               ${renderRangeInputs(
                 "提交稳定 ms",
@@ -3695,40 +3678,28 @@
                 "提交预约前等待预约页初始化稳定的时间，只在医生页自动跳转到预约页后生效。",
               )}
               ${renderRangeInputs(
-                "失败重试 ms",
-                "pacing.bookingRetryMs",
-                settings.pacing.bookingRetryMs,
-                1000,
-                "同一个号源提交失败后，再次尝试前的随机等待。",
-              )}
-              ${renderRangeInputs(
                 "限频冷却 ms",
                 "pacing.rateLimitCooldownMs",
                 settings.pacing.rateLimitCooldownMs,
                 15000,
-                "检测到访问频繁后暂停多久再继续。",
+                "收到限频提示后至少等待所选时长，站点要求更久时按站点要求等待。",
               )}
             </div>
             ${renderCheck(
               "session.recoveryEnabled",
-              "Session Recovery",
+              "记录登录中断",
               settings.session.recoveryEnabled,
-              "登录态或会话 key 丢失时，是否尝试刷新医生页并恢复轮询。",
+              "登录过期时暂停。开启后记录中断次数，请手动登录并重新开始。",
             )}
             <div class="grab160-grid">
               ${renderField(
-                "Keepalive seconds",
-                "轮询期间多久后台访问一次就诊人页面，尽量维持登录态；设为 0 可关闭。",
-                `<input data-setting="session.keepAliveIntervalSeconds" type="number" min="0" value="${settings.session.keepAliveIntervalSeconds}">`,
-              )}
-              ${renderField(
-                "Recovery max attempts",
-                "登录态丢失后最多允许几次恢复尝试，超过后停止并提示人工处理。",
+                "登录中断计数上限",
+                "连续登录中断最多记录到这个数值。排班查询成功后归零。",
                 `<input data-setting="session.recoveryMaxAttempts" type="number" min="0" value="${settings.session.recoveryMaxAttempts}">`,
               )}
               ${renderField(
-                "Log Level",
-                "控制面板和控制台保留的最低日志级别；debug 最详细，error 最安静。",
+                "日志级别",
+                "选择面板和控制台显示的最低日志级别。",
                 `<select data-setting="logging.level">${LOG_LEVELS.map(
                   (level) =>
                     `<option value="${level}" ${
@@ -3740,8 +3711,8 @@
           </div>
         </details>
         <div class="grab160-buttons">
-          <button type="button" data-save-settings>Save Settings</button>
-          <button type="button" data-reset-settings>Reset Settings</button>
+          <button class="grab160-primary-button" type="button" data-save-settings>保存设置</button>
+          <button type="button" data-reset-settings>恢复默认设置</button>
         </div>
       </div>
     `;
@@ -3808,12 +3779,10 @@
       "schedule.timezone",
       "schedule.lateStartGraceSeconds",
       "booking.submitMode",
-      "booking.autoReturnAfterSubmitFailure",
       "booking.diseaseDescription",
       "booking.clinicCard",
       "booking.maxPreSubmitAttempts",
       "session.recoveryEnabled",
-      "session.keepAliveIntervalSeconds",
       "session.recoveryMaxAttempts",
       "logging.level",
     ]) {
@@ -3835,7 +3804,6 @@
       "pacing.pollMs",
       "pacing.pageActionMs",
       "pacing.bookingSubmitSettleMs",
-      "pacing.bookingRetryMs",
       "pacing.rateLimitCooldownMs",
     ]) {
       const values = Array.from(container.querySelectorAll(`[data-range="${path}"]`))
@@ -3859,18 +3827,13 @@
     body.querySelector('[data-setting="member.show"]')?.addEventListener("change", (event) => {
       memberInput.type = event.target.checked ? "text" : "password";
     });
+    const hours = body.querySelector("[data-hours]");
     body.querySelector("[data-add-hour]")?.addEventListener("click", () => {
-      const hours = body.querySelector("[data-hours]");
-      const row = document.createElement("div");
-      row.className = "grab160-hour-row";
-      row.dataset.hourRow = "1";
-      row.innerHTML =
-        '<input type="time" step="1800" value="08:00"><input type="time" step="1800" value="09:00"><button type="button" data-remove-hour>Delete</button>';
-      hours.appendChild(row);
-      row.querySelector("[data-remove-hour]").addEventListener("click", () => row.remove());
+      hours.insertAdjacentHTML("beforeend", renderHourRow("08:00-09:00"));
+      hours.lastElementChild.querySelector("input").focus();
     });
-    body.querySelectorAll("[data-remove-hour]").forEach((button) => {
-      button.addEventListener("click", () => button.closest("[data-hour-row]")?.remove());
+    hours?.addEventListener("click", (event) => {
+      event.target.closest("[data-remove-hour]")?.closest("[data-hour-row]")?.remove();
     });
     body.querySelector("[data-save-settings]")?.addEventListener("click", () => {
       try {

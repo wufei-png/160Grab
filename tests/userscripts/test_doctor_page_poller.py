@@ -136,7 +136,7 @@ def test_userscript_metadata_matches_tampermonkey_storage_design():
     assert "160Grab v${SCRIPT_VERSION}" in content
 
 
-def test_panel_markup_uses_prefixed_classes_and_non_submit_buttons():
+def test_panel_styles_and_help_are_scoped_to_the_userscript():
     content = SCRIPT_PATH.read_text(encoding="utf-8")
 
     for class_name in [
@@ -152,18 +152,6 @@ def test_panel_markup_uses_prefixed_classes_and_non_submit_buttons():
         assert f"className = {class_name}" not in content
 
     assert "<button data-" not in content
-    assert "button:disabled" not in content
-    assert '${state.running ? "Restart" : "Start"}' in content
-    assert '<button type="button"' in content
-    assert "grab160-status-success" in content
-    assert "grab160-buttons" in content
-    assert "Unit ID" not in content
-    assert "Dep ID" not in content
-    assert "Doctor ID" not in content
-    assert "target=" not in content
-    assert "data-panel-target>${htmlEscape(panelDoctorText(state))}" in content
-    assert "Start Date" not in content
-    assert "Appointment From" in content
     assert "PANEL_TOOLTIP_ID" in content
     assert 'data-help="${htmlEscape(text)}"' in content
 

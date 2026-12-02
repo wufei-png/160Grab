@@ -453,6 +453,9 @@ async def test_panel_passes_readonly_target_to_matching_booking_page(chromium_pa
         "filters.startDate": "2026-09-30",
     }.items():
         await page.locator(f'[data-setting="{name}"]').fill(value)
+    await page.locator("[data-add-hour]").click()
+    await page.get_by_label("时段开始").fill("08:00")
+    await page.get_by_label("时段结束").fill("09:00")
     await page.locator('[data-setting="booking.submitMode"]').select_option(
         "manual_confirm"
     )
