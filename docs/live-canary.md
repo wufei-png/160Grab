@@ -86,7 +86,7 @@ prepare/submit 由人工核对医生和排班，**在同一标签页**打开其�
 2. 已有本脚本时编辑原脚本，完整替换为当前工作区
    [userscript](../userscripts/91160-doctor-page-poller.user.js) 后保存，不新建副本或删除重装，保留已有设置和未决 journal。
    没有原脚本时才新建。若旧脚本正在运行，先在原页面 Stop 并启用 canary 限制，再更新。
-   当前脚本版本为 v0.3.7。
+   可在面板标题下方核对已安装版本，与脚本头部的 `@version` 对照。
 3. 手动登录、完成 CAPTCHA，停留目标医生页。面板 Settings →「筛选时间」关闭 Auto Start；
    Appointment From 填明确验证日期，Submit mode 选择 Manual confirm，点击 Save Settings。
    readonly 无需填写就诊人、卡号、病情或地址。关闭其它预约运行；Python 路径与 userscript 顺序验证。

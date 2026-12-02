@@ -1,4 +1,5 @@
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -129,8 +130,9 @@ def test_userscript_metadata_matches_tampermonkey_storage_design():
     assert "GM_xmlhttpRequest" not in content
     assert 'credentials: "omit"' in content
     assert content.startswith("// ==UserScript==\n")
-    assert "// @version      0.3.7" in content
-    assert 'const SCRIPT_VERSION = "0.3.7";' in content
+    metadata_version = re.search(r"^// @version\s+(\d+\.\d+\.\d+)$", content, re.M)
+    assert metadata_version
+    assert f'const SCRIPT_VERSION = "{metadata_version[1]}";' in content
     assert "160Grab v${SCRIPT_VERSION}" in content
 
 
@@ -234,6 +236,52 @@ def test_normalize_settings_rejects_non_half_hour_precision():
     )
 
     assert "00 or 30 minute" in result
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "{",
+        "null",
+        "[]",
+        '{"settingsVersion":6}',
+        '{"filters":{"hours":"9-10"}}',
+        '{"filters":{"hours":["25-26"]}}',
+        '{"filters":{"days":["invalid"]}}',
+        '{"filters":{"weeks":["2invalid"]}}',
+        '{"filters":{"startDate":"2030-02-30"}}',
+        '{"member":"invalid"}',
+    ],
+)
+def test_unusable_settings_block_runtime_and_diagnostics_without_rewriting(raw):
+    result = _run_hook(
+        """(() => {
+          const settings = hooks.readSettings();
+          const check = hooks.diagnosticSnapshot().checks.find(c => c.id === 'settings');
+          return [settings.runtime.startBlocked, settings.booking.submitMode, check.status,
+                  sandbox.localStorage.getItem(hooks.SETTINGS_KEY)];
+        })()""",
+        f"""delete sandbox.GM_getValue; delete sandbox.GM_setValue; delete sandbox.GM_deleteValue;
+        sandbox.localStorage.setItem(hooks.SETTINGS_KEY, {json.dumps(raw)});""",
+    )
+    assert result == [True, "manual_confirm", "blocked", raw]
+
+
+def test_gm_storage_errors_never_use_the_site_copy_of_settings():
+    result = _run_hook(
+        """(() => {
+          const siteCopy = JSON.stringify({runtime:{autoStart:true}});
+          sandbox.localStorage.setItem(hooks.SETTINGS_KEY, siteCopy);
+          const settings = hooks.readSettings();
+          let failed = false;
+          try { hooks.writeSettings({booking:{clinicCard:'SYN_CARD'}}); }
+          catch (_) { failed = true; }
+          return [settings.runtime.startBlocked, settings.runtime.autoStart, failed,
+                  sandbox.localStorage.getItem(hooks.SETTINGS_KEY) === siteCopy];
+        })()""",
+        """sandbox.GM_getValue = sandbox.GM_setValue = () => { throw Error('unavailable'); };""",
+    )
+    assert result == [True, False, True, True]
 
 
 def test_normalize_settings_clamps_polling_and_cooldown_minimums():

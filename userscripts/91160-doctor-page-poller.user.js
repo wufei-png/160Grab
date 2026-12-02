@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         160Grab 91160 Doctor Page Poller
 // @namespace    https://github.com/wufei-png/160Grab
-// @version      0.3.7
+// @version      0.3.8
 // @description  Poll a real 91160 doctor detail page, jump into ystep1, and optionally submit the booking form.
 // @author       OpenAI Codex
 // @match        https://www.91160.com/doctors/index/*
@@ -21,7 +21,7 @@
   const PANEL_POSITION_KEY = "grab160.doctorPagePoller.panelPosition.v2";
   const PANEL_ID = "grab160-doctor-page-poller-panel";
   const PANEL_TOOLTIP_ID = "grab160-doctor-page-poller-tooltip";
-  const SCRIPT_VERSION = "0.3.7";
+  const SCRIPT_VERSION = "0.3.8";
   const PLACEHOLDER_VALUES = new Set(["", "...", "null", "undefined", "<member_id>"]);
   const RATE_LIMIT_PATTERNS = [
     "单位时间内访问次数过多",
@@ -42,6 +42,7 @@
     runtime: {
       autoStart: false,
       startAt: null,
+      startBlocked: false,
     },
     schedule: { timezone: "Asia/Shanghai", lateStartGraceSeconds: 30 },
     target: {
@@ -106,15 +107,10 @@
 
   function mergeConfig(base, override) {
     const output = clone(base);
-    if (!isPlainObject(override)) {
-      return output;
-    }
-    for (const [key, value] of Object.entries(override)) {
-      if (isPlainObject(value) && isPlainObject(output[key])) {
-        output[key] = mergeConfig(output[key], value);
-      } else if (value !== undefined) {
-        output[key] = value;
-      }
+    if (!isPlainObject(override)) throw new Error("Invalid settings section.");
+    for (const key of Object.keys(base)) {
+      if (!Object.hasOwn(override, key)) continue;
+      output[key] = isPlainObject(base[key]) ? mergeConfig(base[key], override[key]) : override[key];
     }
     return output;
   }
@@ -154,7 +150,9 @@
 
   function normalizeDateValue(value) {
     const text = compactText(value);
-    return /^\d{4}-\d{2}-\d{2}$/.test(text) ? text : null;
+    if (!text) return null;
+    if (!validFormDate(text)) throw new Error("Invalid appointment date.");
+    return text;
   }
 
   function timeParts(timestamp, timezone) {
@@ -245,7 +243,7 @@
     }
     const start = normalizeHourEndpoint(parts[0]);
     const end = normalizeHourEndpoint(parts[1]);
-    if (parseTimeToMinutes(start) >= parseTimeToMinutes(end)) {
+    if (!parseTimeRange(`${start}-${end}`)) {
       throw new Error("Hour range start must be earlier than end.");
     }
     return `${start}-${end}`;
@@ -253,13 +251,22 @@
 
   function normalizeHours(values) {
     if (!Array.isArray(values)) {
-      return [];
+      throw new Error("Hour filters must be a list.");
     }
     return values.map((value) => normalizeHourValue(value));
   }
 
+  function selectedFilters(values, choices) {
+    if (!Array.isArray(values)) throw new Error("Invalid schedule filters.");
+    const selected = values.map(value => compactText(value).toLowerCase()).filter(value => choices.includes(value));
+    if (values.length && !selected.length) throw new Error("No valid schedule filter selected.");
+    return selected;
+  }
+
   function normalizeSettings(rawSettings) {
-    const merged = mergeConfig(CONFIG_DEFAULTS, rawSettings);
+    const version = rawSettings?.settingsVersion;
+    if (version !== undefined && ![1, 2, 3, 4, 5].includes(version)) throw new Error("Unsupported settings version.");
+    const merged = mergeConfig(CONFIG_DEFAULTS, rawSettings ?? {});
     const sourceBooking = rawSettings?.booking ?? {};
     // Old generated defaults are indistinguishable from explicit choices. Clear
     // those exact values on migration; re-entry in v4 records an explicit choice.
@@ -301,16 +308,8 @@
       },
       filters: {
         startDate: normalizeDateValue(merged.filters.startDate),
-        weeks: Array.isArray(merged.filters.weeks)
-          ? merged.filters.weeks
-              .map((value) => Number.parseInt(String(value), 10))
-              .filter((value) => Number.isInteger(value) && value >= 1 && value <= 7)
-          : [],
-        days: Array.isArray(merged.filters.days)
-          ? merged.filters.days
-              .map((value) => compactText(value).toLowerCase())
-              .filter((value) => ["am", "pm", "em"].includes(value))
-          : [],
+        weeks: selectedFilters(merged.filters.weeks, ["1", "2", "3", "4", "5", "6", "7"]).map(Number),
+        days: selectedFilters(merged.filters.days, ["am", "pm", "em"]),
         hours: normalizeHours(merged.filters.hours),
       },
       pacing: {
@@ -436,7 +435,7 @@
     "Waiting for booking page initialization before submit.",
     "Waiting for configured start time.",
     "Scheduled start missed; manual confirmation required.",
-    "Configured start time requires manual correction.",
+    "Saved settings require manual correction.",
   ]);
   const SAFE_DETAIL_COUNTS = new Set(["attempt", "pollAttempt", "delayMs", "slotCount", "count", "status"]);
   const SAFE_DETAIL_FLAGS = new Set(["ready", "success", "ticketPresent", "randstrPresent"]);
@@ -460,54 +459,37 @@
     return { schema: LOG_SCHEMA, ts: new Date(ts).toISOString(), level: LOG_LEVELS.includes(entry.level) ? entry.level : "info", message: SAFE_LOG_MESSAGES.has(entry.message) ? entry.message : "Diagnostic event.", detail: safeLogDetail(detail) };
   }
 
-  function readStoredValue(key, fallback) {
-    try {
-      if (typeof GM_getValue === "function") {
-        return GM_getValue(key, fallback);
-      }
-    } catch (_error) {
-      // Fall back to browser storage below.
-    }
-    try {
-      const raw = globalThis.localStorage?.getItem(key);
-      return raw ? JSON.parse(raw) : fallback;
-    } catch (_error) {
-      return fallback;
-    }
+  function usesGMStorage() {
+    return typeof GM_getValue === "function" || typeof GM_setValue === "function" || typeof GM_deleteValue === "function";
   }
 
-  function writeStoredValue(key, value) {
-    try {
-      if (typeof GM_setValue === "function") {
-        GM_setValue(key, value);
-        return;
-      }
-    } catch (_error) {
-      // Fall back to browser storage below.
+  function readStoredSettings() {
+    let settings;
+    if (usesGMStorage()) {
+      settings = GM_getValue(SETTINGS_KEY);
+      if (settings === undefined) return null;
+    } else {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      if (raw === null) return null;
+      settings = JSON.parse(raw);
     }
-    globalThis.localStorage?.setItem(key, JSON.stringify(value));
+    if (!isPlainObject(settings)) throw new Error("Invalid stored settings.");
+    return settings;
   }
 
-  function deleteStoredValue(key) {
-    try {
-      if (typeof GM_deleteValue === "function") {
-        GM_deleteValue(key);
-        return;
-      }
-    } catch (_error) {
-      // Fall back to browser storage below.
-    }
-    globalThis.localStorage?.removeItem(key);
+  function saveStoredSettings(settings) {
+    if (usesGMStorage()) GM_setValue(SETTINGS_KEY, settings);
+    else localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
   }
 
   function readSettings() {
     try {
-      const raw = readStoredValue(SETTINGS_KEY, null);
+      const raw = readStoredSettings();
       const settings = normalizeSettings(raw);
       if (raw?.runtime?.startAt && !/(Z|[+-]\d{2}:\d{2})$/.test(raw.runtime.startAt)) {
         console.warn("[160Grab] Naive startAt uses schedule.timezone; migrated to offset ISO.");
       }
-      if (raw && (raw.settingsVersion !== 5 || raw.runtime?.startAt !== settings.runtime.startAt)) writeStoredValue(SETTINGS_KEY, settings);
+      if (raw && (raw.settingsVersion !== 5 || raw.runtime?.startAt !== settings.runtime.startAt)) saveStoredSettings(settings);
       return settings;
     } catch (error) {
       console.error("[160Grab error] Failed to load stored settings; automatic start blocked.");
@@ -517,13 +499,14 @@
 
   function writeSettings(settings) {
     const normalized = normalizeSettings(settings);
-    writeStoredValue(SETTINGS_KEY, normalized);
+    saveStoredSettings(normalized);
     return normalized;
   }
 
   function resetSettings() {
-    deleteStoredValue(SETTINGS_KEY);
-    return readSettings();
+    if (usesGMStorage()) GM_deleteValue(SETTINGS_KEY);
+    else localStorage.removeItem(SETTINGS_KEY);
+    return normalizeSettings(readStoredSettings());
   }
 
   const JOURNAL_KEY = "grab160.submissionJournal.v1";
@@ -1938,7 +1921,8 @@
     const inputs = value => [value.target, value.member, value.filters, value.address, value.booking];
     // Private in-memory comparison; settings from another tab can change while
     // this controller awaits DOM preparation, consent, settle or journal hashing.
-    return JSON.stringify(inputs(readSettings())) === JSON.stringify(inputs(settings));
+    const current = readSettings();
+    return !current.runtime.startBlocked && JSON.stringify(inputs(current)) === JSON.stringify(inputs(settings));
   }
 
   function selectionReady(snapshot, decision) {
@@ -2169,7 +2153,7 @@
   async function waitUntilStartAt(settings, controllerId) {
     const guard = () => isControllerActive(controllerId);
     if (settings.runtime.startBlocked) {
-      stopRun("Configured start time requires manual correction.");
+      stopRun("Saved settings require manual correction.");
       return false;
     }
     if (!settings.runtime.startAt) return guard();
@@ -2288,7 +2272,7 @@
     }
 
     if (settings.runtime.startBlocked) {
-      stopRun("Configured start time requires manual correction.");
+      stopRun("Saved settings require manual correction.");
       return;
     }
     const resolved = resolveTargetFromSnapshot(
@@ -2418,6 +2402,10 @@
       setSummary("info", "Booking page loaded while runner is stopped.", "");
       return;
     }
+    if (settings.runtime.startBlocked) {
+      stopRun("Saved settings require manual correction.");
+      return;
+    }
     // The handoff is the proof connecting this schedule to the polled doctor.
     // A redirect or manual navigation to another booking must not reuse it.
     if (!isResolvedTarget(target) || (autoOpenedFromDoctor && (
@@ -2542,9 +2530,8 @@
     add('coordination', navigator.locks?.request ? 'ok' : 'blocked', navigator.locks?.request ? 'web_locks_available' : 'web_locks_missing');
     let settings;
     try {
-      // Read directly, without readSettings' migrations or storage fallback.
-      const raw = typeof GM_getValue === 'function' ? GM_getValue(SETTINGS_KEY, null) : JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null');
-      settings = normalizeSettings(raw);
+      // Diagnostics validate the active store without writing a migration.
+      settings = normalizeSettings(readStoredSettings());
       if (settings.runtime.startBlocked) throw new Error('settings');
       add('settings','ok','settings_valid');
     } catch (_) { add('settings','blocked','settings_unavailable'); }
@@ -2653,6 +2640,7 @@
     if (!Number.isInteger(maxPolls) || maxPolls < 1 || maxPolls > 10 || !Number.isFinite(timeoutMs) || timeoutMs < 1000 || timeoutMs > 600000) throw new Error('Invalid canary budget');
     if (level === 'submit' && !(options.LIVE_E2E === 1 && options.LIVE_BOOKING === 1)) return emptyResult('submit_gate_blocked');
     const settings = readSettings();
+    if (settings.runtime.startBlocked) return emptyResult('settings_unavailable');
     if (!validFormDate(options.date) || (!isResolvedTarget(options.target) || options.target.unitId === '0')) return emptyResult('missing_target');
     if (level !== 'readonly' && (!options.memberId || !settings.filters.hours.length)) return emptyResult('missing_scenario');
     const policy = {level, valid:true, deadline:leaderNow()+timeoutMs, prepareApproved:false, approvedSubmission:null, liveE2e:options.LIVE_E2E === 1, liveBooking:options.LIVE_BOOKING === 1, polls:0, submitCalls:0};
@@ -3883,8 +3871,12 @@
       }
     });
     body.querySelector("[data-reset-settings]")?.addEventListener("click", () => {
-      resetSettings();
-      setSummary("info", "Settings reset to defaults.", "", { force: true });
+      try {
+        resetSettings();
+        setSummary("info", "Settings reset to defaults.", "", { force: true });
+      } catch (_) {
+        setSummary("error", "Saved settings require manual correction.", "");
+      }
     });
   }
 
